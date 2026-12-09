@@ -333,9 +333,8 @@ def test_non_json_responses_return_502(mock):
     assert response.status_code == 502
 
 
-def test_crossword_puzzles_midi_is_a_bad_request(mock):
-    """NYT's list doesn't include Midi puzzles, so the API says so."""
-    response = client.get("/crosswords/puzzles?publish_type=midi")
+def test_crossword_puzzles_unsupported_sort_is_a_bad_request(mock):
+    response = client.get("/crosswords/puzzles?sort_by=title")
     assert response.status_code == 400
     assert not mock.calls
 

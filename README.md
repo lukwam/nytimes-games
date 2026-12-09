@@ -79,7 +79,7 @@ Puzzles don't need cookies. Everything about you does.
 |---|---|---|
 | Stats | `player_stats()` | Streaks, win rates and distributions for every game you've played |
 | Crossword progress | `crossword_game(puzzle_ids, publish_type)` | Your filled squares, time, gold star, revealed and checked squares (up to 30 puzzles per call) |
-| Crossword list | `crossword_puzzles(publish_type, date_start=..., date_end=...)` | Daily, Mini and Bonus puzzles with your solved status and star (90 days or less per call) |
+| Crossword list | `crossword_puzzles(publish_type, date_start=..., date_end=...)` | Daily, Mini, Midi and Bonus puzzles, with your solved status, percent filled and star when signed in |
 | Wordle progress | `wordle_latest(puzzle_ids)` | Your guesses and result |
 | Connections progress | `connections_latest(puzzle_ids)` | Your guesses, mistakes and solved groups, and whether you won (up to 30 puzzles per call) |
 | Strands progress | `strands_latest(puzzle_ids)` | Your found words, other words and whether you solved it (up to 30 puzzles per call) |

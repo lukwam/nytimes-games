@@ -43,6 +43,9 @@ dependencies = [
     "beautifulsoup4>=4.12",
     "httpx>=0.27",
     "pydantic>=2.8",
+    # crossword_puzzles() defaults to today in New York; tzdata supplies the
+    # time zone where the system has no database (Windows, slim containers).
+    "tzdata",
 ]
 
 [project.optional-dependencies]

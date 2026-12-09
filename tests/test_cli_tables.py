@@ -17,7 +17,6 @@ from nytgames.models import ArchivePuzzle
 from nytgames.models import ConnectionsLatest
 from nytgames.models import ConnectionsPuzzle
 from nytgames.models import CrosswordGame
-from nytgames.models import CrosswordPuzzlesList
 from nytgames.models import LetterBoxedPuzzle
 from nytgames.models import Player
 from nytgames.models import SpellingBeeGameDay
@@ -113,10 +112,6 @@ def client(monkeypatch):
     fake.strands_latest.return_value = StrandsLatest(user_id=1, states=[{
         "game": "strands", "print_date": TODAY, "puzzle_id": "1", "timestamp": 0, "user_id": 1,
         "game_data": {"isSolved": True, "otherWordsFound": ["CAST"]}}])
-    fake.crossword_puzzles.return_value = CrosswordPuzzlesList(status="OK", results=[{
-        "author": "Ann Author", "editor": "Ed", "format_type": "Normal", "percent_filled": 100,
-        "print_date": TODAY, "publish_type": "Daily", "puzzle_id": 1, "solved": True, "star": "Gold",
-        "title": "", "version": 0}])
     fake.crossword_game.return_value = CrosswordGame(user_id=1, states=[CROSSWORD_STATE])
     fake.archive.return_value = [ArchivePuzzle(id=1, print_date=TODAY, byline="Ann Author")]
     monkeypatch.setattr(State, "client", lambda self: fake)

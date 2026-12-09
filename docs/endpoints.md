@@ -43,11 +43,15 @@ answers 404.
   puzzle.
 - **Archive:** `/svc/games/v1/archive/{game}/{start}/{end}` lists puzzle IDs
   and print dates. `{game}` is `wordle`, `connections`, `strands`,
-  `crossword_daily`, `crossword_mini` or `crossword_midi`.
+  `crossword_daily`, `crossword_mini`, `crossword_midi` or
+  `crossword_bonus`. Crosswords also have `byline` and usually `editor`.
   - It returns at most 31 puzzles per request, so a longer range is fetched
     31 days at a time. A window that returns 31 is split and fetched again,
     since a date with two puzzles can push one out.
-  - Future dates aren't included.
+  - NYT moves the end back to its latest puzzle, so future dates aren't
+    included, and a window that starts after the latest puzzle answers 400
+    `"end before start"` (the client treats that as no puzzles). Bonus
+    crosswords come out on the 1st of the month, so this is common for them.
 - **WordleBot summary:**
   `https://static01.nyt.com/newsgraphics/2022/wordlebot/{solution}-{date}/summary.json`.
   It's named by the day's solution, so it needs the Wordle first. Summaries
@@ -84,13 +88,12 @@ answers 404.
   `latests` response (the client asks for `wordleV2` with `puzzle_ids=0`)
   has streaks, win rates and distributions for every game. Accounts that
   have never played while signed in have no `player`.
-- **Crossword list:** `/svc/crosswords/v3/puzzles.json` with `publish_type`,
-  `date_start`, `date_end`, `sort_order` and `sort_by`, including your solved
-  status and star.
-  - At most 100 puzzles per request, and long ranges come back incomplete,
-    so keep ranges to 90 days or less.
-  - `publish_type=midi` returns Daily puzzles, so Midi progress needs the
-    archive and `latests` instead.
+- **Crossword list:** NYT's old list, `/svc/crosswords/v3/puzzles.json`,
+  answers 404 since December 2026. The web archive now asks for
+  `/svc/crosswords/v3/{regiId}/puzzles.json` for bonus crosswords; with the
+  `user_id` from your stats in place of `regiId`, it answered 404 too. `crossword_puzzles()` builds the list the way the
+  web archive does for most types: the games archive's puzzles, with your
+  progress from `latests`. There's no title, version or format type.
 - **WordleBot:**
   `/svc/int/run/cubby/public-api/v1/responses/wordlebot/reader` has your
   analysis of today's Wordle only, and only after you've opened WordleBot.

@@ -25,7 +25,6 @@ from nytgames.models import ArchivePuzzle
 from nytgames.models import ConnectionsLatest
 from nytgames.models import ConnectionsPuzzle
 from nytgames.models import CrosswordGame
-from nytgames.models import CrosswordPuzzlesList
 from nytgames.models import Player
 from nytgames.models import StrandsLatest
 from nytgames.models import TrophyCase
@@ -230,17 +229,6 @@ def test_archive_saves_skips_and_reports_missing(client, tmp_path):
     assert (out / "wordle" / "2025-06-13.json").read_text() == "{}"
 
 
-def test_history_crossword_fetches_the_list_in_windows(client):
-    client.crossword_puzzles.return_value = CrosswordPuzzlesList(results=[], status="OK")
-    client.crossword_game.return_value = CrosswordGame(user_id=1, states=[])
-
-    result = run("history", "crossword", "--from", "2026-01-01", "--to", "2026-06-30", "-f", "json")
-
-    assert result.exit_code == 0, result.output
-    windows = [(c.kwargs["date_start"], c.kwargs["date_end"]) for c in client.crossword_puzzles.call_args_list]
-    assert windows == [("2026-01-01", "2026-03-31"), ("2026-04-01", "2026-06-29"), ("2026-06-30", "2026-06-30")]
-
-
 def test_history_midi_uses_the_archive_and_game_states(client):
     client.archive.return_value = [ArchivePuzzle(id=23834, print_date="2026-10-04", byline="Paolo Pasco")]
     client.crossword_game.return_value = CrosswordGame(user_id=1, states=[{
@@ -255,7 +243,6 @@ def test_history_midi_uses_the_archive_and_game_states(client):
     row = json.loads(result.stdout)[0]
     assert (row["solved"], row["seconds"], row["star"], row["author"]) == (True, 227, "gold", "Paolo Pasco")
     client.archive.assert_called_once_with("crossword_midi", "2026-10-04", "2026-10-04")
-    client.crossword_puzzles.assert_not_called()
     client.crossword_game.assert_called_once_with([23834], "midi")
 
 
