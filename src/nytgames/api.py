@@ -174,8 +174,8 @@ def get_archive(
     **List puzzles**
 
     Returns the ID and print date of each puzzle between two dates for
-    connections, strands, wordle, crossword_daily, crossword_mini or
-    crossword_midi. Ranges longer than 31 days are fetched 31 days at a time.
+    connections, strands, wordle, crossword_daily, crossword_mini,
+    crossword_midi or crossword_bonus. Ranges longer than 31 days are fetched 31 days at a time.
 
     **Backend API**
     ```
@@ -734,11 +734,15 @@ def list_crossword_puzzles(
     """
     **List Crossword Puzzles**
 
-    Returns a list of Crossword Puzzles based on the url parameters.
+    Returns the crosswords published between two dates (daily, mini, midi or
+    bonus), with the user's solved status, percent filled and star when the
+    `NYT-S` cookie is sent. `date_end` defaults to today in New York and
+    `date_start` to a week before it.
 
     **Backend API**
     ```
-    GET https://www.nytimes.com/svc/crosswords/v3/puzzles.json
+    GET https://www.nytimes.com/svc/games/v1/archive/crossword_{publish_type}/{date_start}/{date_end}
+    GET https://www.nytimes.com/svc/games/state/crossword_{publish_type}/latests?puzzle_ids={ids}
     ```
     """
     try:

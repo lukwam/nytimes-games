@@ -15,7 +15,6 @@ from nytgames.exceptions import NYTGamesNotFoundError
 # NYT returns game states for at most 30 puzzle IDs per request.
 STATE_BATCH = 30
 # NYT's crossword list returns at most 100 puzzles per request.
-LIST_DAYS = 90
 
 TITLES = {"daily": "New York Times Crossword", "mini": "NYT Mini Crossword",
           "midi": "NYT Midi Crossword", "bonus": "NYT Bonus Crossword"}
@@ -240,26 +239,11 @@ def crossword_results(client, kind: str, first: datetime.date, last: datetime.da
                       progress: Progress = no_progress) -> list[dict]:
     """Return the user's crossword results for a date range.
 
-    Daily, Mini and Bonus puzzles come from NYT's crossword list, 90 days at a
-    time. That list doesn't include Midi puzzles, so Midi puzzles come from the
-    games archive and their progress from the saved game states.
+    The puzzles come from the games archive and their progress from the
+    saved game states. The archive has no titles, so title is empty.
     """
-    puzzles = []
-    if kind == "midi":
-        for puzzle in client.archive("crossword_midi", first.isoformat(), last.isoformat()):
-            puzzles.append({"date": puzzle.print_date, "puzzle_id": puzzle.id,
-                            "title": "", "author": puzzle.byline or ""})
-    else:
-        window_start = first
-        while window_start <= last:
-            window_end = min(window_start + datetime.timedelta(days=LIST_DAYS - 1), last)
-            for item in client.crossword_puzzles(kind, sort_order="asc", sort_by="print_date",
-                                                 date_start=window_start.isoformat(),
-                                                 date_end=window_end.isoformat()).results:
-                puzzles.append({"date": item.print_date, "puzzle_id": item.puzzle_id,
-                                "title": item.title, "author": item.author, "solved": item.solved,
-                                "percent_filled": item.percent_filled, "star": item.star})
-            window_start = window_end + datetime.timedelta(days=1)
+    puzzles = [{"date": puzzle.print_date, "puzzle_id": puzzle.id, "title": "", "author": puzzle.byline or ""}
+               for puzzle in client.archive(f"crossword_{kind}", first.isoformat(), last.isoformat())]
 
     games = {}
     ids = [p["puzzle_id"] for p in puzzles]
@@ -272,10 +256,9 @@ def crossword_results(client, kind: str, first: datetime.date, last: datetime.da
     for p in sorted(puzzles, key=lambda p: p["date"]):
         g = games.get(p["puzzle_id"])
         extra = (g.model_extra or {}) if g else {}
-        if "solved" not in p:
-            p["solved"] = bool(g and g.firstSolve)
-            p["percent_filled"] = round(100 * (g.completionFraction or 0)) if g else 0
-            p["star"] = g.star if g else None
+        p["solved"] = bool(g and g.firstSolve)
+        p["percent_filled"] = round(100 * (g.completionFraction or 0)) if g else 0
+        p["star"] = g.star if g else None
         rows.append({
             "date": p["date"],
             "weekday": datetime.date.fromisoformat(p["date"]).strftime("%A"),

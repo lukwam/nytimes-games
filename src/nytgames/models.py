@@ -405,31 +405,35 @@ class CrosswordPublishType(str, Enum):
 
 
 class CrosswordPuzzleListItem(NYTModel):
-    """Crossword Puzzle."""
-    author: str
-    editor: str
-    format_type: str
-    percent_filled: int
+    """A crossword in the list, with the user's progress.
+
+    Built from the games archive and the saved game states. The archive has
+    no title, version or format type, so those are None; they're kept for
+    callers of NYT's old crossword list.
+    """
+    author: str | None = None
+    editor: str | None = None
+    format_type: str | None = None
+    percent_filled: int = 0
     print_date: str
     publish_type: str
     puzzle_id: int
-    solved: bool
+    solved: bool = False
     star: str | None = None
-    title: str
-    version: int
+    title: str | None = None
+    version: int | None = None
 
 
 class CrosswordPuzzlesList(NYTModel):
     """Crossword Puzzle List."""
-    # NYT returns null instead of an empty list when there are no puzzles in
-    # the range, and for ranges that are too long.
     results: Annotated[List[CrosswordPuzzleListItem], BeforeValidator(lambda v: v or [])] = []
-    status: str
+    status: str = "OK"
 
 
 class ArchiveGame(str, Enum):
     """Games available from the games archive (``NYTGamesClient.archive``)."""
     connections = "connections"
+    crossword_bonus = "crossword_bonus"
     crossword_daily = "crossword_daily"
     crossword_midi = "crossword_midi"
     crossword_mini = "crossword_mini"

@@ -9,6 +9,7 @@ import functools
 import inspect
 import json
 import re
+import zoneinfo
 from typing import Any
 from typing import Iterable
 from typing import Mapping
@@ -17,6 +18,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from nytgames import __version__
+from nytgames.exceptions import NYTGamesHTTPError
 from nytgames.exceptions import NYTGamesNoProfileError
 from nytgames.exceptions import NYTGamesNotFoundError
 from nytgames.exceptions import NYTGamesParseError
@@ -31,6 +33,7 @@ from nytgames.models import CrosswordGame
 from nytgames.models import CrosswordOracle
 from nytgames.models import CrosswordPublishType
 from nytgames.models import CrosswordPuzzle
+from nytgames.models import CrosswordPuzzleListItem
 from nytgames.models import CrosswordPuzzlesList
 from nytgames.models import LetterBoxedPuzzle
 from nytgames.models import Player
@@ -59,11 +62,18 @@ WORDLEBOT_URL = "https://www.nytimes.com/svc/int/run/cubby/public-api/v1/respons
 WORDLEBOT_SUMMARY_URL = "https://static01.nyt.com/newsgraphics/2022/wordlebot/{solution}-{date}/summary.json"
 # NYT's games archive returns at most 31 days per request.
 ARCHIVE_DAYS = 31
+NYT_TIMEZONE = zoneinfo.ZoneInfo("America/New_York")
+STATE_BATCH = 30  # the most puzzle IDs a saved game state request takes
 BADGE_GAMES = tuple(game.value for game in BadgeGame)
 USER_AGENT = f"nytimes-games/{__version__} (+https://github.com/lukwam/nytimes-games)"
 
 Cookies = Mapping[str, str] | Iterable[Mapping[str, Any]] | str | None
 PuzzleIds = int | str | Iterable[int | str] | None
+
+
+def nyt_today() -> datetime.date:
+    """Return today's date in New York, which is when NYT puzzles change."""
+    return datetime.datetime.now(NYT_TIMEZONE).date()
 
 
 def join_puzzle_ids(puzzle_ids: PuzzleIds) -> str | None:
@@ -161,8 +171,8 @@ class _Operations:
     ) -> list[ArchivePuzzle]:
         """Return the puzzles published between two dates (YYYY-MM-DD), inclusive.
 
-        `game` is connections, strands, wordle, crossword_daily, crossword_mini
-        or crossword_midi. Each puzzle has its ID and print date, so this is the
+        `game` is connections, strands, wordle, crossword_daily, crossword_mini,
+        crossword_midi or crossword_bonus. Each puzzle has its ID and print date, so this is the
         quickest way to find puzzle IDs for the game state methods. Doesn't
         need cookies. Future dates are not included.
 
@@ -186,7 +196,14 @@ class _Operations:
 
     def _archive_window(self, game: str, start: datetime.date, end: datetime.date) -> list[ArchivePuzzle]:
         """Fetch one window, splitting it if NYT's 31 puzzle limit may have cut it short."""
-        response = (yield Request(f"/svc/games/v1/archive/{game}/{start}/{end}"))
+        try:
+            response = (yield Request(f"/svc/games/v1/archive/{game}/{start}/{end}"))
+        except NYTGamesHTTPError as error:
+            # NYT moves the end back to its latest puzzle, so a window that
+            # starts after it is "end before start": there are no puzzles.
+            if error.status_code == 400 and error.response is not None and "end before start" in error.response.text:
+                return []
+            raise
         if not isinstance(response, list):
             parse_list(ArchivePuzzle, response)  # raises NYTGamesParseError
         if len(response) < ARCHIVE_DAYS or start == end:
@@ -334,29 +351,49 @@ class _Operations:
         date_start: str | None = None,
         date_end: str | None = None,
     ) -> CrosswordPuzzlesList:
-        """Return a list of crossword puzzles, including the user's progress.
+        """Return the crosswords published between two dates, with the user's progress.
 
-        `publish_type` is daily, mini or bonus. NYT returns at most 100 puzzles
-        per request, and incomplete or empty results for long ranges, so use
-        ranges of 90 days or less. NYT's list doesn't include Midi puzzles (it returns Daily
-        puzzles instead), so `midi` raises ValueError; use
-        archive("crossword_midi", ...) and crossword_game() for Midi puzzles.
+        `publish_type` is daily (the default), mini, midi or bonus. Dates are
+        YYYY-MM-DD; `date_end` defaults to today in New York and `date_start`
+        to a week before `date_end`. `sort_order` is asc (the default) or
+        desc, by print date; `sort_by` can only be print_date.
+
+        The puzzles come from the games archive, so there's no limit on the
+        range. With the NYT-S cookie, the solved status, percent filled and
+        star come from the saved game states; without it they're left at
+        their defaults. The archive has no title, version or format type, so
+        those are None.
         """
-        if publish_type is not None:
-            publish_type = CrosswordPublishType(publish_type).value
-            if publish_type == CrosswordPublishType.midi.value:
-                raise ValueError(
-                    "NYT's crossword list doesn't include Midi puzzles; "
-                    'use archive("crossword_midi", ...) and crossword_game() instead'
-                )
-        params = {
-            "publish_type": publish_type,
-            "sort_order": sort_order,
-            "sort_by": sort_by,
-            "date_start": date_start,
-            "date_end": date_end,
-        }
-        return parse(CrosswordPuzzlesList, (yield Request("/svc/crosswords/v3/puzzles.json", params=params)))
+        kind = CrosswordPublishType(publish_type or CrosswordPublishType.daily).value
+        if sort_order not in (None, "asc", "desc"):
+            raise ValueError(f"sort_order must be asc or desc, not {sort_order!r}")
+        if sort_by not in (None, "print_date"):
+            raise ValueError(f"sort_by can only be print_date, not {sort_by!r}")
+        end = datetime.date.fromisoformat(date_end) if date_end else nyt_today()
+        start = datetime.date.fromisoformat(date_start) if date_start else end - datetime.timedelta(days=6)
+        puzzles = yield from _Operations.archive(self, f"crossword_{kind}", start.isoformat(), end.isoformat())
+        progress = {}
+        if "NYT-S" in self._settings.cookies:
+            ids = [puzzle.id for puzzle in puzzles]
+            for i in range(0, len(ids), STATE_BATCH):
+                game = yield from _Operations.crossword_game(self, ids[i:i + STATE_BATCH], kind)
+                progress.update({int(state.puzzle_id): state.game_data for state in game.states})
+        results = []
+        for puzzle in puzzles:
+            data = progress.get(puzzle.id)
+            results.append(CrosswordPuzzleListItem(
+                author=puzzle.byline,
+                editor=puzzle.editor,
+                percent_filled=round(100 * (data.completionFraction or 0)) if data else 0,
+                print_date=puzzle.print_date,
+                publish_type=kind,
+                puzzle_id=puzzle.id,
+                solved=bool(data and data.firstSolve),
+                star=data.star if data else None,
+            ))
+        if sort_order == "desc":
+            results.reverse()
+        return CrosswordPuzzlesList(results=results)
 
     def crossword_game(
         self,

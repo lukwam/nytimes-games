@@ -4,6 +4,29 @@ All notable changes to this project. The project follows
 [Semantic Versioning](https://semver.org/); while it's below 1.0, minor
 versions may include breaking changes.
 
+## Unreleased
+
+### Fixed
+
+- `crossword_puzzles()` works again. NYT's crossword list
+  (`/svc/crosswords/v3/puzzles.json`) now answers 404, so the list is built
+  the way NYT's web archive builds it: the puzzles come from the games
+  archive and, with the `NYT-S` cookie, the solved status, percent filled
+  and star from the saved game states, 30 puzzles at a time. Without the
+  cookie those keep their defaults. Midi puzzles are now listed instead of
+  raising `ValueError`, and ranges have no 90-day limit. `date_end`
+  defaults to today in New York and `date_start` to a week before it;
+  `sort_order` is asc or desc and `sort_by` can only be print_date, and
+  other values raise `ValueError` (a 400 from the API). The archive has no
+  titles, so `title`, `version` and `format_type` are now optional and
+  always `None`, and `editor` is `None` when NYT leaves it out. `nytg
+  history crossword` and the MCP server's crossword results use the archive
+  for every type. `tzdata` is now a core dependency for New York time. (#86)
+- `archive()` returns the puzzles it found instead of raising when a range
+  runs past NYT's latest puzzle by more than one 31-day window. NYT answers
+  such a window with 400 "end before start", which is now treated as no
+  puzzles. `archive()` also takes `crossword_bonus`. (#86)
+
 ## 0.11.5 (2026-10-12)
 
 ### Fixed

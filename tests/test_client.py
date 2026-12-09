@@ -4,6 +4,7 @@ Every client test runs against both NYTGamesClient and AsyncNYTGamesClient,
 so they run offline and need no NYT cookies. Puzzle responses are real NYT
 responses from tests/fixtures; saved games and stats are made up.
 """
+import datetime
 import inspect
 import json
 
@@ -186,24 +187,59 @@ async def test_crossword_oracle(api, mock):
     assert oracle.model_dump()["results"]["current"]["puzzle_id"] == 24534
 
 
-async def test_unset_params_are_not_sent(api, mock):
-    """Params that are not set are left out of the request."""
-    route = mock.get(f"{NYT}/svc/crosswords/v3/puzzles.json").respond(json={"results": [], "status": "OK"})
-    await api("crossword_puzzles", publish_type="mini", date_start="2026-10-01")
-    assert params(route) == {"publish_type": "mini", "date_start": "2026-10-01"}
+async def test_crossword_puzzles_merges_archive_and_progress(logged_in, mock):
+    """The list is the archive's puzzles with the user's saved progress (#86)."""
+    mock.get(f"{NYT}/svc/games/v1/archive/crossword_mini/2026-12-01/2026-12-02").respond(json=[
+        {"id": 11, "print_date": "2026-12-01", "byline": "Sam Ezersky", "editor": "Joel Fagliano"},
+        {"id": 12, "print_date": "2026-12-02", "byline": "Joel Fagliano"},
+    ])
+    state = mock.get(f"{NYT}/svc/games/state/crossword_mini/latests").respond(json={"user_id": 1, "states": [{
+        "game": "crossword_mini", "puzzle_id": "11", "user_id": 1,
+        "game_data": {"cells": {}, "completionFraction": 1.0, "firstSolve": 31, "star": "gold"},
+    }]})
+    puzzles = await logged_in("crossword_puzzles", "mini", date_start="2026-12-01", date_end="2026-12-02")
+    assert params(state) == {"puzzle_ids": "11,12"}
+    assert [p.model_dump(exclude_none=True) for p in puzzles.results] == [
+        {"author": "Sam Ezersky", "editor": "Joel Fagliano", "percent_filled": 100, "print_date": "2026-12-01",
+         "publish_type": "mini", "puzzle_id": 11, "solved": True, "star": "gold"},
+        {"author": "Joel Fagliano", "percent_filled": 0, "print_date": "2026-12-02",
+         "publish_type": "mini", "puzzle_id": 12, "solved": False},
+    ]
 
 
-async def test_crossword_puzzles_rejects_midi(api, mock):
-    """NYT's list returns Daily puzzles for Midi, so the client refuses to ask."""
-    with pytest.raises(ValueError, match="Midi"):
-        await api("crossword_puzzles", "midi")
+async def test_crossword_puzzles_without_cookies_skips_progress(api, mock):
+    """Without the NYT-S cookie the list doesn't ask for saved progress."""
+    mock.get(f"{NYT}/svc/games/v1/archive/crossword_midi/2026-12-01/2026-12-01").respond(
+        json=[{"id": 21, "print_date": "2026-12-01"}])
+    puzzles = await api("crossword_puzzles", "midi", date_start="2026-12-01", date_end="2026-12-01")
+    assert [(p.puzzle_id, p.publish_type, p.solved) for p in puzzles.results] == [(21, "midi", False)]
+    assert len(mock.calls) == 1
+
+
+async def test_crossword_puzzles_asks_for_state_30_at_a_time(logged_in, mock):
+    mock.get(f"{NYT}/svc/games/v1/archive/crossword_daily/2026-11-01/2026-12-01").respond(
+        json=[{"id": i, "print_date": "2026-11-01"} for i in range(1, 31)])
+    mock.get(f"{NYT}/svc/games/v1/archive/crossword_daily/2026-12-02/2026-12-02").respond(
+        json=[{"id": 31, "print_date": "2026-12-02"}])
+    state = mock.get(f"{NYT}/svc/games/state/crossword_daily/latests").respond(json={"user_id": 1, "states": []})
+    puzzles = await logged_in("crossword_puzzles", date_start="2026-11-01", date_end="2026-12-02",
+                              sort_order="desc")
+    assert [len(call.request.url.params["puzzle_ids"].split(",")) for call in state.calls] == [30, 1]
+    assert puzzles.results[0].puzzle_id == 31
+
+
+async def test_crossword_puzzles_defaults_to_the_last_week(api, mock, monkeypatch):
+    monkeypatch.setattr("nytgames.client.nyt_today", lambda: datetime.date(2026, 12, 9))
+    route = mock.get(f"{NYT}/svc/games/v1/archive/crossword_daily/2026-12-03/2026-12-09").respond(json=[])
+    assert (await api("crossword_puzzles")).results == []
+    assert route.called
+
+
+@pytest.mark.parametrize("kwargs", [{"sort_order": "up"}, {"sort_by": "title"}])
+async def test_crossword_puzzles_rejects_unsupported_sorts(api, mock, kwargs):
+    with pytest.raises(ValueError):
+        await api("crossword_puzzles", "daily", **kwargs)
     assert not mock.calls
-
-
-async def test_crossword_puzzles_null_results_are_empty(api, mock):
-    """NYT returns null results for empty or too long ranges."""
-    mock.get(f"{NYT}/svc/crosswords/v3/puzzles.json").respond(json={"status": "OK", "results": None})
-    assert (await api("crossword_puzzles", "daily", date_start="2030-01-01")).results == []
 
 
 @pytest.mark.parametrize("puzzle_ids,expected", [
@@ -244,6 +280,21 @@ async def test_archive_keeps_game_specific_fields(api, mock):
     assert [p.print_date for p in puzzles] == ["2025-06-10", "2025-06-11", "2025-06-12"]
     assert puzzles[-1].id == 919
     assert puzzles[-1].model_dump()["solution"] == "vixen"
+
+
+async def test_archive_window_after_the_latest_puzzle_is_empty(api, mock):
+    """NYT answers a window after its latest puzzle with 400 "end before start" (#86)."""
+    archive = f"{NYT}/svc/games/v1/archive/crossword_bonus"
+    mock.get(f"{archive}/2026-11-01/2026-12-01").respond(json=[{"id": 1, "print_date": "2026-12-01"}])
+    mock.get(f"{archive}/2026-12-02/2026-12-08").respond(
+        400, json={"status": "ERROR", "errors": ["end before start"], "results": None})
+    assert [p.id for p in await api("archive", "crossword_bonus", "2026-11-01", "2026-12-08")] == [1]
+
+
+async def test_archive_other_bad_requests_still_raise(api, mock):
+    mock.get(f"{NYT}/svc/games/v1/archive/wordle/2026-12-01/2026-12-01").respond(400, json={"errors": ["bad"]})
+    with pytest.raises(NYTGamesHTTPError):
+        await api("archive", "wordle", "2026-12-01", "2026-12-01")
 
 
 async def test_archive_fetches_31_days_at_a_time(api, mock):
