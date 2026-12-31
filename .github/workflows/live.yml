@@ -7,19 +7,22 @@ on:
     - cron: "30 11 * * *"  # 7:30am in New York (6:30am in winter)
   workflow_dispatch:
 
-permissions:
-  contents: write  # publish the badge to the badges branch
-  issues: write    # open and close the live-check issue
+permissions: {}
 
 concurrency:
   group: live-check
+  cancel-in-progress: false
 
 jobs:
   live:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write  # publish the badge to the badges branch
+      issues: write    # open and close the live-check issue
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 # zizmor: ignore[artipacked]
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - run: pip install -e ".[test]"
