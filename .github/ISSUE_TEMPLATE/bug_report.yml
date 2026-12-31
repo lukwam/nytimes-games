@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a bug in the nytimes-games library, CLI, MCP server, or REST API
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Never include your `NYT-S` cookie or other cookies in an issue.**"
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Python library (NYTGamesClient / AsyncNYTGamesClient)
+        - CLI (nytg)
+        - MCP server (nytg-mcp)
+        - REST API (nytgames.api)
+        - Crossword export (.puz / .ipuz / .xml)
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Method call, `nytg` command, MCP tool, or API route — include the puzzle date if applicable
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message / actual behavior
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Python & nytimes-games version
+      description: Run `python -c "import nytgames; print(nytgames.__version__)"`
+      placeholder: "Python 3.12, nytimes-games 0.11.6"
