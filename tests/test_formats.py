@@ -27,7 +27,7 @@ from nytgames.models import CrosswordGame
 from nytgames.models import CrosswordPuzzle
 
 # A B C       1 2 .
-# D # E   ->  . # .    (B is circled, G is shaded, the last square is a rebus)
+# D # E   ->  . # .    (B is circled, G is shaded, the last square is a rebus)  # noqa: ERA001
 # F G HH      3 . .
 PUZZLE = {
     "id": 1,

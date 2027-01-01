@@ -121,4 +121,4 @@ def test_create_app_and_run_are_importable_from_nytgames_cli():
     assert nytgames.cli.create_app is create_app
     assert nytgames.cli.run is run
     with pytest.raises(AttributeError):
-        nytgames.cli.something_else  # noqa: B018
+        nytgames.cli.something_else

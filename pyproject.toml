@@ -92,7 +92,7 @@ addopts = "-m 'not live'"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I"]
+select = ["E", "F", "W", "I", "RUF100", "ERA001", "TD003"]
 
 [tool.ruff.lint.isort]
 force-single-line = true
