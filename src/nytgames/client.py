@@ -6,8 +6,6 @@ operations defined once in `_Operations`.
 """
 
 import datetime
-import functools
-import inspect
 import json
 import re
 import zoneinfo
@@ -54,6 +52,7 @@ from nytgames.models import WordlePuzzlesList
 from nytgames.models import parse
 from nytgames.models import parse_list
 from nytgames.transport import NYT_BASE_URL
+from nytgames.transport import Operation
 from nytgames.transport import Request
 from nytgames.transport import Settings
 from nytgames.transport import run_async
@@ -70,6 +69,7 @@ USER_AGENT = f"nytimes-games/{__version__} (+https://github.com/lukwam/nytimes-g
 
 Cookies = Mapping[str, str] | Iterable[Mapping[str, Any]] | str | None
 PuzzleIds = int | str | Iterable[int | str] | None
+BonusPuzzle = WordleInOnePuzzle | ConnectionsPuzzle | StrandsPuzzle | CrosswordPuzzle
 
 
 def nyt_today() -> datetime.date:
@@ -144,7 +144,7 @@ def get_game_data(body: str | bytes) -> dict | None:
     script_tag = soup.find("script", string=re.compile(r"window\.gameData\s*="))
     if script_tag:
         script_content = script_tag.string
-        if script_content.startswith("window.gameData = {"):
+        if script_content and script_content.startswith("window.gameData = {"):
             try:
                 return json.loads(script_content[len("window.gameData = ") :])
             except json.JSONDecodeError:
@@ -172,12 +172,12 @@ class _Operations:
         return self._settings.cookies
 
     # Archive
-    def archive(
+    def _op_archive(
         self,
         game: ArchiveGame | str,
         date_start: str,
         date_end: str,
-    ) -> list[ArchivePuzzle]:
+    ) -> Operation[list[ArchivePuzzle]]:
         """Return the puzzles published between two dates (YYYY-MM-DD), inclusive.
 
         `game` is connections, strands, wordle, crossword_daily, crossword_mini,
@@ -198,12 +198,12 @@ class _Operations:
         puzzles: dict[int, ArchivePuzzle] = {}
         while start <= end:
             window_end = min(start + datetime.timedelta(days=ARCHIVE_DAYS - 1), end)
-            for puzzle in (yield from _Operations._archive_window(self, game, start, window_end)):
+            for puzzle in (yield from self._archive_window(game, start, window_end)):
                 puzzles.setdefault(puzzle.id, puzzle)
             start = window_end + datetime.timedelta(days=1)
         return sorted(puzzles.values(), key=lambda puzzle: (puzzle.print_date, puzzle.id))
 
-    def _archive_window(self, game: str, start: datetime.date, end: datetime.date) -> list[ArchivePuzzle]:
+    def _archive_window(self, game: str, start: datetime.date, end: datetime.date) -> Operation[list[ArchivePuzzle]]:
         """Fetch one window, splitting it if NYT's 31 puzzle limit may have cut it short."""
         try:
             response = yield Request(f"/svc/games/v1/archive/{game}/{start}/{end}")
@@ -218,12 +218,12 @@ class _Operations:
         if len(response) < ARCHIVE_DAYS or start == end:
             return parse_list(ArchivePuzzle, response)
         middle = start + (end - start) // 2
-        return (yield from _Operations._archive_window(self, game, start, middle)) + (
-            yield from _Operations._archive_window(self, game, middle + datetime.timedelta(days=1), end)
+        return (yield from self._archive_window(game, start, middle)) + (
+            yield from self._archive_window(game, middle + datetime.timedelta(days=1), end)
         )
 
     # Badges
-    def trophy_case(self, game: BadgeGame | str) -> TrophyCase:
+    def _op_trophy_case(self, game: BadgeGame | str) -> Operation[TrophyCase]:
         """Return every badge for a game, earned or not, with your progress.
 
         `game` is wordleV2, connections, strands or spelling_bee. Requires
@@ -233,7 +233,7 @@ class _Operations:
         game = BadgeGame(game).value
         return parse(TrophyCase, (yield Request(f"/svc/games/badges/trophy-case/{game}")))
 
-    def badges(self, games: Iterable[BadgeGame | str] = BADGE_GAMES) -> TrophyCase:
+    def _op_badges(self, games: Iterable[BadgeGame | str] = BADGE_GAMES) -> Operation[TrophyCase]:
         """Return every badge for each game (default: all four), in one
         TrophyCase keyed by game. Makes one request per game.
 
@@ -241,13 +241,13 @@ class _Operations:
         """
         result = TrophyCase()
         for game in games:
-            case = yield from _Operations.trophy_case(self, game)
+            case = yield from self._op_trophy_case(game)
             result.user_id = result.user_id or case.user_id
             result.trophies.update(case.trophies)
         return result
 
     # Bonus Puzzles
-    def bonus_week(self, date: str) -> BonusWeek:
+    def _op_bonus_week(self, date: str) -> Operation[BonusWeek]:
         """Return the week's Bonus Puzzles drop that includes a date (YYYY-MM-DD).
 
         Drops come out on Wednesdays, starting 2026-08-26 (earlier dates
@@ -258,49 +258,48 @@ class _Operations:
             raise NYTGamesParseError("NYT's bonus week response has no bonus_puzzles_week")
         return parse(BonusWeek, response["bonus_puzzles_week"])
 
-    def bonus_weeks(self, date_start: str, date_end: str) -> list[BonusWeek]:
+    def _op_bonus_weeks(self, date_start: str, date_end: str) -> Operation[list[BonusWeek]]:
         """Return each week's Bonus Puzzles drop between two dates, oldest
         first, up to the latest published week. Makes one request per week."""
-        weeks = [(yield from _Operations.bonus_week(self, date_start))]
+        weeks = [(yield from self._op_bonus_week(date_start))]
         while True:
             next_drop = weeks[-1].next_drop
             if not next_drop or next_drop > date_end or next_drop <= weeks[-1].drop_date:
                 return weeks
             try:
-                week = yield from _Operations.bonus_week(self, next_drop)
+                week = yield from self._op_bonus_week(next_drop)
             except NYTGamesNotFoundError:  # not published yet
                 return weeks
             if week.drop_date <= weeks[-1].drop_date:
                 return weeks
             weeks.append(week)
 
-    def bonus_puzzle(self, listing: BonusPuzzleListing):
+    def _op_bonus_puzzle(self, listing: BonusPuzzleListing) -> Operation[BonusPuzzle]:
         """Return a bonus puzzle from its listing in a BonusWeek: a
         WordleInOnePuzzle, ConnectionsPuzzle, StrandsPuzzle or CrosswordPuzzle."""
-        fetch = {
-            "wordle-in-one": _Operations.wordle_in_one,
-            "connections": _Operations.connections_bonus,
-            "strands": _Operations.strands_bonus,
-        }.get(listing.game)
-        if fetch:
-            return (yield from fetch(self, listing.slug))
+        if listing.game == "wordle-in-one":
+            return (yield from self._op_wordle_in_one(listing.slug))
+        if listing.game == "connections":
+            return (yield from self._op_connections_bonus(listing.slug))
+        if listing.game == "strands":
+            return (yield from self._op_strands_bonus(listing.slug))
         if listing.game == "crossword":
-            return (yield from _Operations.crossword_by_id(self, listing.id))
+            return (yield from self._op_crossword_by_id(listing.id))
         raise ValueError(f"Unknown bonus puzzle game: {listing.game}")
 
-    def wordle_in_one(self, slug: str) -> WordleInOnePuzzle:
+    def _op_wordle_in_one(self, slug: str) -> Operation[WordleInOnePuzzle]:
         """Return a Wordle in 1 bonus puzzle by its slug (e.g. 2026-10-07-8)."""
         return parse(WordleInOnePuzzle, (yield Request(f"/svc/wordle-in-one/v1/bonus/{slug}.json")))
 
-    def connections_bonus(self, slug: str) -> ConnectionsPuzzle:
+    def _op_connections_bonus(self, slug: str) -> Operation[ConnectionsPuzzle]:
         """Return a Connections bonus puzzle (Connections 3x3) by its slug."""
         return parse(ConnectionsPuzzle, (yield Request(f"/svc/connections/v2/bonus/{slug}.json")))
 
-    def strands_bonus(self, slug: str) -> StrandsPuzzle:
+    def _op_strands_bonus(self, slug: str) -> Operation[StrandsPuzzle]:
         """Return a Strands bonus puzzle (Colorful Strands) by its slug."""
         return parse(StrandsPuzzle, (yield Request(f"/svc/strands/v2/bonus/{slug}.json")))
 
-    def wordle_in_one_latest(self, puzzle_ids: PuzzleIds = None) -> WordleInOneLatest:
+    def _op_wordle_in_one_latest(self, puzzle_ids: PuzzleIds = None) -> Operation[WordleInOneLatest]:
         """Return the user's saved Wordle in 1 games.
 
         `puzzle_ids` is a puzzle ID (the listing's `id`), a comma separated
@@ -314,11 +313,11 @@ class _Operations:
         return parse(WordleInOneLatest, response)
 
     # Connections
-    def connections(self, date: str) -> ConnectionsPuzzle:
+    def _op_connections(self, date: str) -> Operation[ConnectionsPuzzle]:
         """Return the Connections puzzle for a date (YYYY-MM-DD)."""
         return parse(ConnectionsPuzzle, (yield Request(f"/svc/connections/v2/{date}.json")))
 
-    def connections_latest(self, puzzle_ids: PuzzleIds = None, bonus: bool = False) -> ConnectionsLatest:
+    def _op_connections_latest(self, puzzle_ids: PuzzleIds = None, bonus: bool = False) -> Operation[ConnectionsLatest]:
         """Return the user's latest Connections game states.
 
         `puzzle_ids` is a puzzle ID, a comma separated string or a list of up
@@ -333,11 +332,11 @@ class _Operations:
         return parse(ConnectionsLatest, response)
 
     # Crosswords
-    def crossword(
+    def _op_crossword(
         self,
         publish_type: CrosswordPublishType | str = CrosswordPublishType.daily,
         date: str | None = None,
-    ) -> CrosswordPuzzle:
+    ) -> Operation[CrosswordPuzzle]:
         """Return a crossword puzzle.
 
         `publish_type` is one of daily, mini, midi or bonus. Returns today's
@@ -348,7 +347,7 @@ class _Operations:
         path = f"{path}/{date}.json" if date else f"{path}.json"
         return parse(CrosswordPuzzle, (yield Request(path)))
 
-    def crossword_by_id(self, puzzle_id: int | str) -> CrosswordPuzzle:
+    def _op_crossword_by_id(self, puzzle_id: int | str) -> Operation[CrosswordPuzzle]:
         """Return a crossword of any type by its puzzle ID.
 
         Use it for dates with more than one puzzle, where crossword(date)
@@ -356,14 +355,14 @@ class _Operations:
         """
         return parse(CrosswordPuzzle, (yield Request(f"/svc/crosswords/v6/puzzle/{puzzle_id}.json")))
 
-    def crossword_puzzles(
+    def _op_crossword_puzzles(
         self,
         publish_type: CrosswordPublishType | str | None = None,
         sort_order: str | None = None,
         sort_by: str | None = None,
         date_start: str | None = None,
         date_end: str | None = None,
-    ) -> CrosswordPuzzlesList:
+    ) -> Operation[CrosswordPuzzlesList]:
         """Return the crosswords published between two dates, with the user's progress.
 
         `publish_type` is daily (the default), mini, midi or bonus. Dates are
@@ -384,12 +383,12 @@ class _Operations:
             raise ValueError(f"sort_by can only be print_date, not {sort_by!r}")
         end = datetime.date.fromisoformat(date_end) if date_end else nyt_today()
         start = datetime.date.fromisoformat(date_start) if date_start else end - datetime.timedelta(days=6)
-        puzzles = yield from _Operations.archive(self, f"crossword_{kind}", start.isoformat(), end.isoformat())
+        puzzles = yield from self._op_archive(f"crossword_{kind}", start.isoformat(), end.isoformat())
         progress = {}
         if "NYT-S" in self._settings.cookies:
             ids = [puzzle.id for puzzle in puzzles]
             for i in range(0, len(ids), STATE_BATCH):
-                game = yield from _Operations.crossword_game(self, ids[i : i + STATE_BATCH], kind)
+                game = yield from self._op_crossword_game(ids[i : i + STATE_BATCH], kind)
                 progress.update({int(state.puzzle_id): state.game_data for state in game.states})
         results = []
         for puzzle in puzzles:
@@ -410,11 +409,11 @@ class _Operations:
             results.reverse()
         return CrosswordPuzzlesList(results=results)
 
-    def crossword_game(
+    def _op_crossword_game(
         self,
         puzzle_id: PuzzleIds,
         publish_type: CrosswordPublishType | str = CrosswordPublishType.daily,
-    ) -> CrosswordGame:
+    ) -> Operation[CrosswordGame]:
         """Return the user's saved game state for one or more crossword puzzles.
 
         `puzzle_id` is a puzzle ID, a comma separated string or a list of up
@@ -427,16 +426,16 @@ class _Operations:
         )
         return parse(CrosswordGame, response)
 
-    def crossword_oracle(
+    def _op_crossword_oracle(
         self,
         publish_type: CrosswordPublishType | str = CrosswordPublishType.daily,
-    ) -> CrosswordOracle:
+    ) -> Operation[CrosswordOracle]:
         """Return the current and next crossword puzzle (daily, mini or midi)."""
         publish_type = CrosswordPublishType(publish_type).value
         return parse(CrosswordOracle, (yield Request(f"/svc/crosswords/v2/oracle/{publish_type}.json")))
 
     # Player
-    def player_stats(self) -> Player:
+    def _op_player_stats(self) -> Operation[Player]:
         """Return the user's stats for every game they have played.
 
         Requires the NYT-S cookie. Includes the user's NYT user ID. Raises
@@ -455,7 +454,7 @@ class _Operations:
         return parse(Player, response["player"])
 
     # Letter Boxed
-    def letter_boxed(self, date: str) -> LetterBoxedPuzzle:
+    def _op_letter_boxed(self, date: str) -> Operation[LetterBoxedPuzzle]:
         """Return the Letter Boxed puzzle for a date (YYYY-MM-DD).
 
         Puzzles are available from 2018-12-17, and NYT also serves the next day
@@ -465,7 +464,7 @@ class _Operations:
         return parse(LetterBoxedPuzzle, (yield Request(f"/svc/letter-boxed/v1/{date}.json")))
 
     # Spelling Bee
-    def spelling_bee(self) -> SpellingBeeGameData:
+    def _op_spelling_bee(self) -> Operation[SpellingBeeGameData]:
         """Return the current Spelling Bee data scraped from the game page.
 
         Raises ValueError if the page does not contain the game data.
@@ -476,7 +475,7 @@ class _Operations:
             raise NYTGamesParseError("Spelling Bee game data not found in the page")
         return parse(SpellingBeeGameData, game_data)
 
-    def spelling_bee_puzzle(self, date: str) -> SpellingBeeGameDay:
+    def _op_spelling_bee_puzzle(self, date: str) -> Operation[SpellingBeeGameDay]:
         """Return the Spelling Bee puzzle for a date (YYYY-MM-DD).
 
         Puzzles are available from 2018-05-06, and NYT also serves the next
@@ -488,18 +487,18 @@ class _Operations:
         response = yield Request(f"/svc/spelling-bee/v1/{date}.json")
         return parse(SpellingBeePuzzle, response).to_game_day()
 
-    def spelling_bee_puzzles(self) -> dict[str, SpellingBeeGameDay]:
+    def _op_spelling_bee_puzzles(self) -> Operation[dict[str, SpellingBeeGameDay]]:
         """Return every Spelling Bee puzzle on the game page, keyed by print date.
 
         The page includes today's puzzle and the puzzles back to the start of
         last week (about two weeks). Older puzzles are not available.
         """
-        game_data = yield from _Operations.spelling_bee(self)
+        game_data = yield from self._op_spelling_bee()
         past = game_data.pastPuzzles
         puzzles = [game_data.today, game_data.yesterday, *past.thisWeek, *past.lastWeek]
         return {puzzle.printDate: puzzle for puzzle in sorted(puzzles, key=lambda p: p.printDate)}
 
-    def spelling_bee_latest(self, puzzle_ids: PuzzleIds = None) -> SpellingBeeLatest:
+    def _op_spelling_bee_latest(self, puzzle_ids: PuzzleIds = None) -> Operation[SpellingBeeLatest]:
         """Return the user's latest Spelling Bee game states.
 
         `puzzle_ids` is a puzzle ID, a comma separated string or a list of up
@@ -513,11 +512,11 @@ class _Operations:
         return parse(SpellingBeeLatest, response)
 
     # Strands
-    def strands(self, date: str) -> StrandsPuzzle:
+    def _op_strands(self, date: str) -> Operation[StrandsPuzzle]:
         """Return the Strands puzzle for a date (YYYY-MM-DD)."""
         return parse(StrandsPuzzle, (yield Request(f"/svc/strands/v2/{date}.json")))
 
-    def strands_latest(self, puzzle_ids: PuzzleIds = None, bonus: bool = False) -> StrandsLatest:
+    def _op_strands_latest(self, puzzle_ids: PuzzleIds = None, bonus: bool = False) -> Operation[StrandsLatest]:
         """Return the user's latest Strands game states.
 
         `puzzle_ids` is a puzzle ID, a comma separated string or a list of up
@@ -532,7 +531,7 @@ class _Operations:
         return parse(StrandsLatest, response)
 
     # Wordle
-    def wordlebot(self) -> WordleBotAnalysis | None:
+    def _op_wordlebot(self) -> Operation[WordleBotAnalysis | None]:
         """Return your WordleBot analysis of today's Wordle, or None.
 
         Needs cookies. NYT only keeps today's game, and only after you've
@@ -554,21 +553,21 @@ class _Operations:
         ]
         return max(analyses, key=lambda a: a.created_at or "", default=None)
 
-    def wordlebot_summary(self, date: str, solution: str | None = None) -> WordleBotSummary:
+    def _op_wordlebot_summary(self, date: str, solution: str | None = None) -> Operation[WordleBotSummary]:
         """Return WordleBot's summary of how everyone did on a day's Wordle.
 
         Available for every day since the first Wordle (2021-06-19). The files
         are named by solution, so this also fetches the day's Wordle unless
         `solution` is given. Doesn't need cookies.
         """
-        solution = solution or (yield from _Operations.wordle(self, date)).solution
+        solution = solution or (yield from self._op_wordle(date)).solution
         return parse(WordleBotSummary, (yield Request(WORDLEBOT_SUMMARY_URL.format(solution=solution, date=date))))
 
-    def wordle(self, date: str) -> WordlePuzzle:
+    def _op_wordle(self, date: str) -> Operation[WordlePuzzle]:
         """Return the Wordle puzzle for a date (YYYY-MM-DD)."""
         return parse(WordlePuzzle, (yield Request(f"/svc/wordle/v2/{date}.json")))
 
-    def wordle_latest(self, puzzle_ids: PuzzleIds = None) -> WordlePuzzlesList:
+    def _op_wordle_latest(self, puzzle_ids: PuzzleIds = None) -> Operation[WordlePuzzlesList]:
         """Return the user's latest Wordle game states.
 
         `puzzle_ids` is a puzzle ID, a comma separated string or a list of IDs.
@@ -625,6 +624,115 @@ class NYTGamesClient(_Operations):
     def __exit__(self, *exc):
         self.close()
 
+    def archive(self, game: ArchiveGame | str, date_start: str, date_end: str) -> list[ArchivePuzzle]:
+        return run_sync(self._http, self._settings, self._op_archive(game, date_start, date_end))
+
+    def trophy_case(self, game: BadgeGame | str) -> TrophyCase:
+        return run_sync(self._http, self._settings, self._op_trophy_case(game))
+
+    def badges(self, games: Iterable[BadgeGame | str] = BADGE_GAMES) -> TrophyCase:
+        return run_sync(self._http, self._settings, self._op_badges(games))
+
+    def bonus_week(self, date: str) -> BonusWeek:
+        return run_sync(self._http, self._settings, self._op_bonus_week(date))
+
+    def bonus_weeks(self, date_start: str, date_end: str) -> list[BonusWeek]:
+        return run_sync(self._http, self._settings, self._op_bonus_weeks(date_start, date_end))
+
+    def bonus_puzzle(self, listing: BonusPuzzleListing) -> BonusPuzzle:
+        return run_sync(self._http, self._settings, self._op_bonus_puzzle(listing))
+
+    def wordle_in_one(self, slug: str) -> WordleInOnePuzzle:
+        return run_sync(self._http, self._settings, self._op_wordle_in_one(slug))
+
+    def connections_bonus(self, slug: str) -> ConnectionsPuzzle:
+        return run_sync(self._http, self._settings, self._op_connections_bonus(slug))
+
+    def strands_bonus(self, slug: str) -> StrandsPuzzle:
+        return run_sync(self._http, self._settings, self._op_strands_bonus(slug))
+
+    def wordle_in_one_latest(self, puzzle_ids: PuzzleIds = None) -> WordleInOneLatest:
+        return run_sync(self._http, self._settings, self._op_wordle_in_one_latest(puzzle_ids))
+
+    def connections(self, date: str) -> ConnectionsPuzzle:
+        return run_sync(self._http, self._settings, self._op_connections(date))
+
+    def connections_latest(self, puzzle_ids: PuzzleIds = None, bonus: bool = False) -> ConnectionsLatest:
+        return run_sync(self._http, self._settings, self._op_connections_latest(puzzle_ids, bonus))
+
+    def crossword(
+        self,
+        publish_type: CrosswordPublishType | str = CrosswordPublishType.daily,
+        date: str | None = None,
+    ) -> CrosswordPuzzle:
+        return run_sync(self._http, self._settings, self._op_crossword(publish_type, date))
+
+    def crossword_by_id(self, puzzle_id: int | str) -> CrosswordPuzzle:
+        return run_sync(self._http, self._settings, self._op_crossword_by_id(puzzle_id))
+
+    def crossword_puzzles(
+        self,
+        publish_type: CrosswordPublishType | str | None = None,
+        sort_order: str | None = None,
+        sort_by: str | None = None,
+        date_start: str | None = None,
+        date_end: str | None = None,
+    ) -> CrosswordPuzzlesList:
+        return run_sync(
+            self._http,
+            self._settings,
+            self._op_crossword_puzzles(publish_type, sort_order, sort_by, date_start, date_end),
+        )
+
+    def crossword_game(
+        self,
+        puzzle_id: PuzzleIds,
+        publish_type: CrosswordPublishType | str = CrosswordPublishType.daily,
+    ) -> CrosswordGame:
+        return run_sync(self._http, self._settings, self._op_crossword_game(puzzle_id, publish_type))
+
+    def crossword_oracle(
+        self,
+        publish_type: CrosswordPublishType | str = CrosswordPublishType.daily,
+    ) -> CrosswordOracle:
+        return run_sync(self._http, self._settings, self._op_crossword_oracle(publish_type))
+
+    def player_stats(self) -> Player:
+        return run_sync(self._http, self._settings, self._op_player_stats())
+
+    def letter_boxed(self, date: str) -> LetterBoxedPuzzle:
+        return run_sync(self._http, self._settings, self._op_letter_boxed(date))
+
+    def spelling_bee(self) -> SpellingBeeGameData:
+        return run_sync(self._http, self._settings, self._op_spelling_bee())
+
+    def spelling_bee_puzzle(self, date: str) -> SpellingBeeGameDay:
+        return run_sync(self._http, self._settings, self._op_spelling_bee_puzzle(date))
+
+    def spelling_bee_puzzles(self) -> dict[str, SpellingBeeGameDay]:
+        return run_sync(self._http, self._settings, self._op_spelling_bee_puzzles())
+
+    def spelling_bee_latest(self, puzzle_ids: PuzzleIds = None) -> SpellingBeeLatest:
+        return run_sync(self._http, self._settings, self._op_spelling_bee_latest(puzzle_ids))
+
+    def strands(self, date: str) -> StrandsPuzzle:
+        return run_sync(self._http, self._settings, self._op_strands(date))
+
+    def strands_latest(self, puzzle_ids: PuzzleIds = None, bonus: bool = False) -> StrandsLatest:
+        return run_sync(self._http, self._settings, self._op_strands_latest(puzzle_ids, bonus))
+
+    def wordlebot(self) -> WordleBotAnalysis | None:
+        return run_sync(self._http, self._settings, self._op_wordlebot())
+
+    def wordlebot_summary(self, date: str, solution: str | None = None) -> WordleBotSummary:
+        return run_sync(self._http, self._settings, self._op_wordlebot_summary(date, solution))
+
+    def wordle(self, date: str) -> WordlePuzzle:
+        return run_sync(self._http, self._settings, self._op_wordle(date))
+
+    def wordle_latest(self, puzzle_ids: PuzzleIds = None) -> WordlePuzzlesList:
+        return run_sync(self._http, self._settings, self._op_wordle_latest(puzzle_ids))
+
 
 class AsyncNYTGamesClient(_Operations):
     """Asyncio client for the NYT Games APIs: the same methods as
@@ -663,29 +771,118 @@ class AsyncNYTGamesClient(_Operations):
     async def __aexit__(self, *exc):
         await self.aclose()
 
+    async def archive(self, game: ArchiveGame | str, date_start: str, date_end: str) -> list[ArchivePuzzle]:
+        return await run_async(self._http, self._settings, self._op_archive(game, date_start, date_end))
 
-def _public_operations():
-    for name, value in vars(_Operations).items():
-        if not name.startswith("_") and inspect.isgeneratorfunction(value):
-            yield name, value
+    async def trophy_case(self, game: BadgeGame | str) -> TrophyCase:
+        return await run_async(self._http, self._settings, self._op_trophy_case(game))
+
+    async def badges(self, games: Iterable[BadgeGame | str] = BADGE_GAMES) -> TrophyCase:
+        return await run_async(self._http, self._settings, self._op_badges(games))
+
+    async def bonus_week(self, date: str) -> BonusWeek:
+        return await run_async(self._http, self._settings, self._op_bonus_week(date))
+
+    async def bonus_weeks(self, date_start: str, date_end: str) -> list[BonusWeek]:
+        return await run_async(self._http, self._settings, self._op_bonus_weeks(date_start, date_end))
+
+    async def bonus_puzzle(self, listing: BonusPuzzleListing) -> BonusPuzzle:
+        return await run_async(self._http, self._settings, self._op_bonus_puzzle(listing))
+
+    async def wordle_in_one(self, slug: str) -> WordleInOnePuzzle:
+        return await run_async(self._http, self._settings, self._op_wordle_in_one(slug))
+
+    async def connections_bonus(self, slug: str) -> ConnectionsPuzzle:
+        return await run_async(self._http, self._settings, self._op_connections_bonus(slug))
+
+    async def strands_bonus(self, slug: str) -> StrandsPuzzle:
+        return await run_async(self._http, self._settings, self._op_strands_bonus(slug))
+
+    async def wordle_in_one_latest(self, puzzle_ids: PuzzleIds = None) -> WordleInOneLatest:
+        return await run_async(self._http, self._settings, self._op_wordle_in_one_latest(puzzle_ids))
+
+    async def connections(self, date: str) -> ConnectionsPuzzle:
+        return await run_async(self._http, self._settings, self._op_connections(date))
+
+    async def connections_latest(self, puzzle_ids: PuzzleIds = None, bonus: bool = False) -> ConnectionsLatest:
+        return await run_async(self._http, self._settings, self._op_connections_latest(puzzle_ids, bonus))
+
+    async def crossword(
+        self,
+        publish_type: CrosswordPublishType | str = CrosswordPublishType.daily,
+        date: str | None = None,
+    ) -> CrosswordPuzzle:
+        return await run_async(self._http, self._settings, self._op_crossword(publish_type, date))
+
+    async def crossword_by_id(self, puzzle_id: int | str) -> CrosswordPuzzle:
+        return await run_async(self._http, self._settings, self._op_crossword_by_id(puzzle_id))
+
+    async def crossword_puzzles(
+        self,
+        publish_type: CrosswordPublishType | str | None = None,
+        sort_order: str | None = None,
+        sort_by: str | None = None,
+        date_start: str | None = None,
+        date_end: str | None = None,
+    ) -> CrosswordPuzzlesList:
+        return await run_async(
+            self._http,
+            self._settings,
+            self._op_crossword_puzzles(publish_type, sort_order, sort_by, date_start, date_end),
+        )
+
+    async def crossword_game(
+        self,
+        puzzle_id: PuzzleIds,
+        publish_type: CrosswordPublishType | str = CrosswordPublishType.daily,
+    ) -> CrosswordGame:
+        return await run_async(self._http, self._settings, self._op_crossword_game(puzzle_id, publish_type))
+
+    async def crossword_oracle(
+        self,
+        publish_type: CrosswordPublishType | str = CrosswordPublishType.daily,
+    ) -> CrosswordOracle:
+        return await run_async(self._http, self._settings, self._op_crossword_oracle(publish_type))
+
+    async def player_stats(self) -> Player:
+        return await run_async(self._http, self._settings, self._op_player_stats())
+
+    async def letter_boxed(self, date: str) -> LetterBoxedPuzzle:
+        return await run_async(self._http, self._settings, self._op_letter_boxed(date))
+
+    async def spelling_bee(self) -> SpellingBeeGameData:
+        return await run_async(self._http, self._settings, self._op_spelling_bee())
+
+    async def spelling_bee_puzzle(self, date: str) -> SpellingBeeGameDay:
+        return await run_async(self._http, self._settings, self._op_spelling_bee_puzzle(date))
+
+    async def spelling_bee_puzzles(self) -> dict[str, SpellingBeeGameDay]:
+        return await run_async(self._http, self._settings, self._op_spelling_bee_puzzles())
+
+    async def spelling_bee_latest(self, puzzle_ids: PuzzleIds = None) -> SpellingBeeLatest:
+        return await run_async(self._http, self._settings, self._op_spelling_bee_latest(puzzle_ids))
+
+    async def strands(self, date: str) -> StrandsPuzzle:
+        return await run_async(self._http, self._settings, self._op_strands(date))
+
+    async def strands_latest(self, puzzle_ids: PuzzleIds = None, bonus: bool = False) -> StrandsLatest:
+        return await run_async(self._http, self._settings, self._op_strands_latest(puzzle_ids, bonus))
+
+    async def wordlebot(self) -> WordleBotAnalysis | None:
+        return await run_async(self._http, self._settings, self._op_wordlebot())
+
+    async def wordlebot_summary(self, date: str, solution: str | None = None) -> WordleBotSummary:
+        return await run_async(self._http, self._settings, self._op_wordlebot_summary(date, solution))
+
+    async def wordle(self, date: str) -> WordlePuzzle:
+        return await run_async(self._http, self._settings, self._op_wordle(date))
+
+    async def wordle_latest(self, puzzle_ids: PuzzleIds = None) -> WordlePuzzlesList:
+        return await run_async(self._http, self._settings, self._op_wordle_latest(puzzle_ids))
 
 
-def _sync_method(operation):
-    @functools.wraps(operation)
-    def method(self, *args, **kwargs):
-        return run_sync(self._http, self._settings, operation(self, *args, **kwargs))
-
-    return method
-
-
-def _async_method(operation):
-    @functools.wraps(operation)
-    async def method(self, *args, **kwargs):
-        return await run_async(self._http, self._settings, operation(self, *args, **kwargs))
-
-    return method
-
-
-for _name, _operation in _public_operations():
-    setattr(NYTGamesClient, _name, _sync_method(_operation))
-    setattr(AsyncNYTGamesClient, _name, _async_method(_operation))
+for _op_name, _op_fn in vars(_Operations).items():
+    if _op_name.startswith("_op_"):
+        _public_name = _op_name.removeprefix("_op_")
+        getattr(NYTGamesClient, _public_name).__doc__ = _op_fn.__doc__
+        getattr(AsyncNYTGamesClient, _public_name).__doc__ = _op_fn.__doc__

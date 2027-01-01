@@ -28,11 +28,13 @@ The tests mock NYT, so they run offline and don't need cookies.
 Each client test runs against both `NYTGamesClient` and
 `AsyncNYTGamesClient`.
 
-Lint with ruff, which CI also runs, or install the pre-commit hooks to run it
-on every commit:
+Lint, format, and type-check with ruff and ty (which CI also runs), or install
+the pre-commit hooks to run formatting and lint checks on every commit:
 
 ```bash
 ruff check
+ruff format --check src tests scripts examples docs
+ty check src
 pre-commit install
 ```
 
@@ -114,12 +116,13 @@ Set `NYT_COOKIES` to also check the endpoints that need cookies.
 
 ## Adding or fixing an endpoint
 
-1. Add an operation to `_Operations` in `client.py`, and a model in `models.py`.
-   An operation is a generator: `data = yield Request(path, params)` makes a
-   request, and `yield from _Operations.other(self, ...)` calls another
-   operation. Both clients get the method from it, so write each endpoint
-   once. Models allow extra fields, so only type the fields you use or
-   document.
+1. Add an `_op_*` operation to `_Operations` in `client.py`, its typed wrapper
+   methods on `NYTGamesClient` and `AsyncNYTGamesClient`, and a model in
+   `models.py`. An operation is a generator returning `Operation[T]`:
+   `data = yield Request(path, params)` makes a request, and
+   `yield from self._op_other(...)` calls another operation. Both clients
+   delegate to it, so write each endpoint once. Models allow extra fields, so
+   only type the fields you use or document.
 2. Add a route to `api.py` that calls the client method, and a command to
    `cli/` if it's useful on the command line. Commands build JSON-compatible
    data and pass it to `output.emit()` with a table renderer, so every output

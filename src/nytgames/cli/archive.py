@@ -93,7 +93,7 @@ def archive(
     out: Annotated[Path, typer.Option("--out", "-o", help="Directory to save into.", file_okay=False)] = Path(
         "nyt-archive"
     ),
-    delay: Annotated[float, typer.Option(help="Seconds to wait between requests.", min=0)] = 0.25,
+    delay: Annotated[float, typer.Option(help="Seconds to wait between requests.")] = 0.25,
     overwrite: Annotated[bool, typer.Option(help="Download dates that are already saved.")] = False,
     file_format: Annotated[
         str, typer.Option("--as", help="File format: json, or for crosswords puz, ipuz or xml.")
@@ -112,6 +112,8 @@ def archive(
     --overwrite, a puzzle NYT has changed since it was saved keeps its
     previous version in OUT/GAME/revisions/ and is listed as updated.
     """
+    if delay < 0:
+        raise typer.BadParameter("must be 0 or greater.", param_hint="'--delay'")
     if file_format != "json" and (file_format not in formats.FORMATS or not game.value.startswith("crossword-")):
         raise typer.BadParameter("Use json, or puz, ipuz or xml for crosswords.", param_hint="'--as'")
     first = date_arg(start, game.value)

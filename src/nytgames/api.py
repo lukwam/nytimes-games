@@ -107,21 +107,21 @@ def get_client(request: Request) -> Iterator[NYTGamesClient]:
         yield client
 
 
-async def nyt_http_error_handler(request: Request, exc: NYTGamesHTTPError) -> JSONResponse:
+async def nyt_http_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Return NYT HTTP errors with NYT's status code."""
-    status_code = exc.status_code or 502
+    status_code = (exc.status_code if isinstance(exc, NYTGamesHTTPError) else None) or 502
     return JSONResponse(
         status_code=status_code,
         content={"detail": f"NYT API returned {status_code}"},
     )
 
 
-async def nyt_parse_error_handler(request: Request, exc: NYTGamesParseError) -> JSONResponse:
+async def nyt_parse_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Return 502 when an NYT page did not contain the expected game data."""
     return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
-async def nyt_no_profile_handler(request: Request, exc: NYTGamesNoProfileError) -> JSONResponse:
+async def nyt_no_profile_handler(request: Request, exc: Exception) -> JSONResponse:
     """Return 404 when the NYT account has no NYT Games profile yet."""
     return JSONResponse(status_code=404, content={"detail": str(exc)})
 
@@ -139,7 +139,7 @@ def create_app(**kwargs: Any) -> FastAPI:
     Keyword arguments are passed to FastAPI and override the defaults, for
     example ``create_app(title="My NYT API", docs_url=None)``.
     """
-    settings = {
+    settings: dict[str, Any] = {
         "title": "NYT Games API",
         "description": (
             "Unofficial API for the New York Times Games, built with "
