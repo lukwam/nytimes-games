@@ -40,9 +40,6 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
-        # Keep `prerelease: [false]` until branch protection switches from the
-        # individual `test (3.X, false)` contexts to `ci-ok`.
-        prerelease: [false]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
