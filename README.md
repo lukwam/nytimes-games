@@ -27,7 +27,7 @@ pip install nytimes-games
 ```
 
 The package installs as `nytimes-games` and is imported as `nytgames`.
-Python 3.10 or newer is required.
+Python 3.11 or newer is required.
 
 ## Quick start
 
