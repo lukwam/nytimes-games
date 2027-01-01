@@ -132,7 +132,7 @@ def entries(puzzle: "CrosswordPuzzle") -> list[Entry]:
             result.append(
                 Entry(
                     id=ids[index],
-                    number=int(clue.label) if (clue.label or "").isdigit() else None,
+                    number=int(clue.label) if clue.label and clue.label.isdigit() else None,
                     label=clue.label,
                     direction=clue_list.name,
                     clue="".join(part.get("plain", "") for part in clue.text),

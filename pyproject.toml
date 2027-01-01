@@ -61,7 +61,7 @@ cli = [
     "typer>=0.12",
     "tzdata",
 ]
-test = ["fastapi>=0.111", "ipuz", "puzpy", "pytest", "pyyaml>=6", "pytest-asyncio", "pytest-cov", "respx", "rich>=13", "ruff", "typer>=0.12", "xmlschema", "mcp>=2.3"]
+test = ["fastapi>=0.111", "ipuz", "puzpy", "pytest", "pyyaml>=6", "pytest-asyncio", "pytest-cov", "respx", "rich>=13", "ruff", "ty", "typer>=0.12", "xmlschema", "mcp>=2.3"]
 
 [project.scripts]
 nytg = "nytgames.cli:main"

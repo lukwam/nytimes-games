@@ -91,7 +91,9 @@ def emit(data: Any, fmt: str | None = None, table: TableRenderer | None = None) 
     elif fmt == "csv":
         write_csv(data)
     else:
-        fields = [f.strip() for f in VALUE_RE.match(fmt).group("fields").split(",") if f.strip()]
+        match = VALUE_RE.match(fmt)
+        assert match is not None
+        fields = [f.strip() for f in match.group("fields").split(",") if f.strip()]
         for row in rows(data):
             sys.stdout.write("\t".join(value_text(get_path(row, f)) for f in fields) + "\n")
 

@@ -180,7 +180,7 @@ def crossword_view(puzzle, kind: str, answers: bool = False, clues: bool = True,
     grid = [
         "".join(cell_text(c)[:1] or "." for c in cells[r * width : (r + 1) * width]) for r in range(len(cells) // width)
     ]
-    data = {
+    data: dict[str, Any] = {
         "date": puzzle.publicationDate,
         "type": kind,
         "id": puzzle.id,
@@ -245,7 +245,7 @@ def wordle_status(game) -> str:
 
 def summary_rows(stats) -> list[dict[str, Any]]:
     """One row per game: played, won, win rate and streaks."""
-    rows = []
+    rows: list[dict[str, Any]] = []
     if stats.wordle and stats.wordle.totalStats:
         total, calc = stats.wordle.totalStats, stats.wordle.calculatedStats
         rows.append(

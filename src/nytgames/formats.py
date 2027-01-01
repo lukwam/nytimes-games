@@ -157,13 +157,14 @@ def to_grid(puzzle: CrosswordPuzzle, game: Game = None, title: str | None = None
         step = 1 if name == "across" else width
         for index in clue_list.clues:
             clue = body.clues[index]
-            if not (clue.label or "").isdigit():
+            label = clue.label
+            if not label or not label.isdigit():
                 problems.append("clues without numbers")
                 continue
             if not straight(clue.cells, width, step):
-                problems.append(f"{clue.label}-{clue_list.name} isn't a straight {clue_list.name.lower()} entry")
+                problems.append(f"{label}-{clue_list.name} isn't a straight {clue_list.name.lower()} entry")
                 continue
-            lists[name].append(Clue(int(clue.label), clue_text(clue), clue.cells))
+            lists[name].append(Clue(int(label), clue_text(clue), clue.cells))
 
     data = game_data(game)
     if data is not None:
@@ -355,7 +356,7 @@ def latin1(text: str, what: str, problems: list[str]) -> bytes:
         return b""
 
 
-def checksum(data: bytes, value: int = 0) -> int:
+def checksum(data: bytes | bytearray, value: int = 0) -> int:
     """The .puz checksum."""
     for byte in data:
         value = ((value >> 1) | 0x8000) if value & 1 else value >> 1

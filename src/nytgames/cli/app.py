@@ -57,7 +57,7 @@ def create_app(
     The app has nytg's root options: --profile, --cookies, --format and
     --version. Run it with ``run(app)`` to get nytg's error messages.
     """
-    settings_kwargs = {
+    settings_kwargs: dict[str, Any] = {
         "name": name,
         "no_args_is_help": True,
         "rich_markup_mode": "rich",

@@ -48,6 +48,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[api,cli,mcp,test]"
+      - run: ty check src
       - run: pytest --cov=nytgames --cov-report=term --cov-report=json
       - name: Generate coverage badge
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.python-version == '3.12'
