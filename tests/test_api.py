@@ -3,6 +3,7 @@
 These tests serve the API with FastAPI's TestClient and mock the upstream
 NYT requests with respx, so they run offline and do not need NYT cookies.
 """
+
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -34,23 +35,27 @@ CROSSWORD_DAILY = {
     "lastUpdated": "2025-06-12 00:00:00 +0000 UTC",
     "publicationDate": "2025-06-12",
     "relatedContent": {"text": "", "url": ""},
-    "body": [{
-        "board": "<svg></svg>",
-        "cells": [
-            {"answer": "A", "clues": [0], "label": 1, "type": 1},
-            {"answer": "LL", "clues": [0], "moreAnswers": {"valid": ["L"]}, "type": 1},
-            {},
-        ],
-        "clues": [{
-            "cells": [0, 1],
-            "direction": "Across",
-            "label": "1",
-            "text": [{"plain": "Clue"}],
-        }],
-        "clueLists": [{"clues": [0], "name": "Across"}],
-        "dimensions": {"height": 1, "width": 3},
-        "SVG": {},
-    }],
+    "body": [
+        {
+            "board": "<svg></svg>",
+            "cells": [
+                {"answer": "A", "clues": [0], "label": 1, "type": 1},
+                {"answer": "LL", "clues": [0], "moreAnswers": {"valid": ["L"]}, "type": 1},
+                {},
+            ],
+            "clues": [
+                {
+                    "cells": [0, 1],
+                    "direction": "Across",
+                    "label": "1",
+                    "text": [{"plain": "Clue"}],
+                }
+            ],
+            "clueLists": [{"clues": [0], "name": "Across"}],
+            "dimensions": {"height": 1, "width": 3},
+            "SVG": {},
+        }
+    ],
 }
 
 STATE_LATESTS = {
@@ -66,16 +71,32 @@ STATE_LATESTS = {
                 "total_pangrams": 0,
                 "longest_word": {"word": "abcd", "center_letter": "a", "print_date": "2025-06-12"},
                 "ranks": {
-                    "Amazing": 0, "Beginner": 0, "Genius": 0, "Good": 0, "Good Start": 0,
-                    "Great": 0, "Moving Up": 0, "Nice": 0, "Queen Bee": 0, "Solid": 0,
+                    "Amazing": 0,
+                    "Beginner": 0,
+                    "Genius": 0,
+                    "Good": 0,
+                    "Good Start": 0,
+                    "Great": 0,
+                    "Moving Up": 0,
+                    "Nice": 0,
+                    "Queen Bee": 0,
+                    "Solid": 0,
                 },
             },
-            "wordle": {"legacyStats": {
-                "autoOptInTimestamp": 0, "currentStreak": 0, "gamesPlayed": 0, "gamesWon": 0,
-                "guesses": {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "fail": 0},
-                "hasMadeStatsChoice": False, "hasPlayed": False, "lastWonDayOffset": 0,
-                "maxStreak": 0, "timestamp": 0,
-            }},
+            "wordle": {
+                "legacyStats": {
+                    "autoOptInTimestamp": 0,
+                    "currentStreak": 0,
+                    "gamesPlayed": 0,
+                    "gamesWon": 0,
+                    "guesses": {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "fail": 0},
+                    "hasMadeStatsChoice": False,
+                    "hasPlayed": False,
+                    "lastWonDayOffset": 0,
+                    "maxStreak": 0,
+                    "timestamp": 0,
+                }
+            },
         },
     },
     "badges_trophy_shelf": [],
@@ -85,6 +106,7 @@ STATE_LATESTS = {
 
 def no_backoff_app() -> FastAPI:
     """The API with a client that retries without sleeping, using the request's cookies."""
+
     def get_client(request: Request) -> NYTGamesClient:
         return NYTGamesClient(cookies=request.cookies, backoff=0)
 
@@ -114,7 +136,8 @@ def test_wordle(mock):
 def test_unknown_fields_are_passed_through(mock):
     """New NYT fields do not break validation and appear in the response."""
     mock.get(f"{NYT}/svc/wordle/v2/2025-06-12.json").respond(
-        json={**load("wordle/2025-06-12.json"), "new_field": "value"})
+        json={**load("wordle/2025-06-12.json"), "new_field": "value"}
+    )
     response = client.get("/wordle/2025-06-12")
     assert response.status_code == 200
     assert response.json()["new_field"] == "value"
@@ -131,10 +154,15 @@ def test_crossword_daily_uses_v6_endpoint(mock):
     assert route.call_count == 1
 
 
-@pytest.mark.parametrize("path,game", [("/connections/latest", "connections"),
-                                       ("/spelling-bee/latest", "spelling_bee"),
-                                       ("/strands/latest", "strands"),
-                                       ("/wordle/latest", "wordleV2")])
+@pytest.mark.parametrize(
+    "path,game",
+    [
+        ("/connections/latest", "connections"),
+        ("/spelling-bee/latest", "spelling_bee"),
+        ("/strands/latest", "strands"),
+        ("/wordle/latest", "wordleV2"),
+    ],
+)
 def test_state_latests(mock, path, game):
     """Game state endpoints accept the current response shape."""
     route = mock.get(f"{NYT}/svc/games/state/{game}/latests").respond(json=STATE_LATESTS)
@@ -191,19 +219,23 @@ def test_spelling_bee_page(mock):
 
 def test_crossword_game_uses_game_state_endpoint(mock):
     """Crossword game state is fetched from the games state service."""
-    route = mock.get(f"{NYT}/svc/games/state/crossword_mini/latests").respond(json={
-        "user_id": 123,
-        "player": {},
-        "states": [{
-            "game": "crossword_mini",
-            "game_data": {"cells": {}, "playTimeSeconds": 30, "star": "blue"},
-            "print_date": "2026-07-17",
-            "puzzle_id": "24291",
-            "timestamp": 0,
+    route = mock.get(f"{NYT}/svc/games/state/crossword_mini/latests").respond(
+        json={
             "user_id": 123,
-        }],
-        "crossword_archive_streaks": {"vertical": None, "horizontal": None},
-    })
+            "player": {},
+            "states": [
+                {
+                    "game": "crossword_mini",
+                    "game_data": {"cells": {}, "playTimeSeconds": 30, "star": "blue"},
+                    "print_date": "2026-07-17",
+                    "puzzle_id": "24291",
+                    "timestamp": 0,
+                    "user_id": 123,
+                }
+            ],
+            "crossword_archive_streaks": {"vertical": None, "horizontal": None},
+        }
+    )
     response = client.get("/crosswords/game/24291?publish_type=mini")
     assert response.status_code == 200
     assert response.json()["states"][0]["game_data"]["playTimeSeconds"] == 30
@@ -231,26 +263,30 @@ def test_crossword_oracle_rejects_unknown_type(mock):
 
 def test_wordle_latest_states_are_models(mock):
     """Wordle game states are validated like the other game states."""
-    route = mock.get(f"{NYT}/svc/games/state/wordleV2/latests").respond(json={
-        "user_id": 123,
-        "player": {},
-        "states": [{
-            "game": "wordleV2",
-            "game_data": {
-                "boardState": ["crane", "", "", "", "", ""],
-                "currentRowIndex": 1,
-                "hardMode": True,
-                "isPlayingArchive": False,
-                "status": "IN_PROGRESS",
-            },
-            "print_date": "2026-09-30",
-            "puzzle_id": "829",
-            "schema_version": "0.52.0",
-            "timestamp": 0,
+    route = mock.get(f"{NYT}/svc/games/state/wordleV2/latests").respond(
+        json={
             "user_id": 123,
-            "version": "1",
-        }],
-    })
+            "player": {},
+            "states": [
+                {
+                    "game": "wordleV2",
+                    "game_data": {
+                        "boardState": ["crane", "", "", "", "", ""],
+                        "currentRowIndex": 1,
+                        "hardMode": True,
+                        "isPlayingArchive": False,
+                        "status": "IN_PROGRESS",
+                    },
+                    "print_date": "2026-09-30",
+                    "puzzle_id": "829",
+                    "schema_version": "0.52.0",
+                    "timestamp": 0,
+                    "user_id": 123,
+                    "version": "1",
+                }
+            ],
+        }
+    )
     response = client.get("/wordle/latest?puzzle_ids=829")
     assert response.status_code == 200
     assert response.json()["states"][0]["game_data"]["status"] == "IN_PROGRESS"
@@ -288,6 +324,7 @@ def test_only_the_nyt_login_cookie_is_forwarded(mock):
 def test_cookies_that_cannot_be_sent_are_a_400(mock, monkeypatch):
     def reject(**kwargs):
         raise ValueError("The NYT-S cookie's value has characters that can't be sent")
+
     monkeypatch.setattr(main, "NYTGamesClient", reject)
     response = TestClient(main.app, cookies=COOKIES).get("/wordle/2025-06-12")
     assert response.status_code == 400 and "can't be sent" in response.json()["detail"]
@@ -339,23 +376,56 @@ def test_crossword_puzzles_unsupported_sort_is_a_bad_request(mock):
     assert not mock.calls
 
 
-@pytest.mark.parametrize("game,game_data", [
-    ("connections", {"guesses": [{"cards": []}], "mistakes": 1, "puzzleComplete": True, "puzzleWon": True,
-                     "solvedCategories": [{"title": "A"}], "isPlayingArchive": False, "newField": 1}),
-    ("strands", {"history": [{"word": "HOOK"}], "isSolved": True, "otherWordsFound": ["CAST"],
-                 "isPlayingArchive": False, "newField": 1}),
-    ("connections", {}),
-    ("strands", {}),
-])
+@pytest.mark.parametrize(
+    "game,game_data",
+    [
+        (
+            "connections",
+            {
+                "guesses": [{"cards": []}],
+                "mistakes": 1,
+                "puzzleComplete": True,
+                "puzzleWon": True,
+                "solvedCategories": [{"title": "A"}],
+                "isPlayingArchive": False,
+                "newField": 1,
+            },
+        ),
+        (
+            "strands",
+            {
+                "history": [{"word": "HOOK"}],
+                "isSolved": True,
+                "otherWordsFound": ["CAST"],
+                "isPlayingArchive": False,
+                "newField": 1,
+            },
+        ),
+        ("connections", {}),
+        ("strands", {}),
+    ],
+)
 def test_connections_and_strands_latest(mock, game, game_data):
     """Connections and Strands game states use the game state service and allow any game data."""
-    route = mock.get(f"{NYT}/svc/games/state/{game}/latests").respond(json={
-        **STATE_LATESTS,
-        "badges_trophy_shelf": {},
-        "crossword_archive_streaks": {},
-        "states": [{"game": game, "game_data": game_data, "print_date": "", "puzzle_id": "1315",
-                    "schema_version": "0.1.0", "timestamp": 0, "user_id": 123, "version": "1"}],
-    })
+    route = mock.get(f"{NYT}/svc/games/state/{game}/latests").respond(
+        json={
+            **STATE_LATESTS,
+            "badges_trophy_shelf": {},
+            "crossword_archive_streaks": {},
+            "states": [
+                {
+                    "game": game,
+                    "game_data": game_data,
+                    "print_date": "",
+                    "puzzle_id": "1315",
+                    "schema_version": "0.1.0",
+                    "timestamp": 0,
+                    "user_id": 123,
+                    "version": "1",
+                }
+            ],
+        }
+    )
     response = client.get(f"/{game}/latest?puzzle_ids=1315,1314")
     assert response.status_code == 200
     state = response.json()["states"][0]
@@ -368,9 +438,20 @@ def test_connections_and_strands_latest(mock, game, game_data):
 def test_badges(mock):
     """Badges come from the trophy case, one request per game."""
     route = mock.get(url__regex=rf"^{NYT}/svc/games/badges/trophy-case/(?P<game>[^/?]+)$")
-    route.side_effect = lambda request, game: httpx.Response(200, json={"user_id": 123, "trophies": {game: {
-        "earned": [{"id": "cx7", "badge_type": "progress", "progress": 2, "earned_at": [1], "earned": True}],
-        "unearned": []}}})
+    route.side_effect = lambda request, game: httpx.Response(
+        200,
+        json={
+            "user_id": 123,
+            "trophies": {
+                game: {
+                    "earned": [
+                        {"id": "cx7", "badge_type": "progress", "progress": 2, "earned_at": [1], "earned": True}
+                    ],
+                    "unearned": [],
+                }
+            },
+        },
+    )
     response = client.get("/badges/connections")
     assert response.status_code == 200
     assert response.json()["trophies"]["connections"]["earned"][0]["id"] == "cx7"
@@ -392,13 +473,17 @@ def test_bonus_routes(mock):
     assert response.json()["puzzles"][0]["slug"] == "2026-10-07-8"
 
     mock.get(f"{NYT}/svc/wordle-in-one/v1/bonus/2026-10-07-8.json").respond(
-        json=load("bonus/wordle_in_one_2026-10-07-8.json"))
+        json=load("bonus/wordle_in_one_2026-10-07-8.json")
+    )
     response = client.get("/bonus/wordle-in-one/2026-10-07-8")
     assert response.status_code == 200
     assert response.json()["rounds"][0]["start"] == "corgi"
 
-    for path, game in (("wordle-in-one", "wordle_in_one"), ("connections", "connections_bonus"),
-                       ("strands", "strands_bonus")):
+    for path, game in (
+        ("wordle-in-one", "wordle_in_one"),
+        ("connections", "connections_bonus"),
+        ("strands", "strands_bonus"),
+    ):
         route = mock.get(f"{NYT}/svc/games/state/{game}/latests").respond(json={**STATE_LATESTS, "states": []})
         assert client.get(f"/bonus/{path}/latest?puzzle_ids=8").status_code == 200
         assert route.call_count == 1

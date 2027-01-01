@@ -3,6 +3,7 @@
 Deselected by default; run with `pytest -m live`. Each test makes one or two
 requests, to notice when NYT changes how it answers.
 """
+
 import pytest
 
 from nytgames import NYTGamesAuthenticationError

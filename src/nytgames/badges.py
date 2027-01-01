@@ -4,6 +4,7 @@ NYT doesn't serve badge metadata from an API: the games web app has it built
 in. badges.json is a copy of that table, so it can fall behind when NYT adds
 badges; `badge_info()` returns None for badges it doesn't know.
 """
+
 import json
 from functools import cache
 from importlib import resources
@@ -18,6 +19,7 @@ class BadgeInfo(NYTModel):
     Text and image paths can contain `{LEVEL}`, which the methods fill in
     with a level (a count, or a year for holiday badges).
     """
+
     uniqueId: str
     badge_type: str | None = None
     games: List[str] = []

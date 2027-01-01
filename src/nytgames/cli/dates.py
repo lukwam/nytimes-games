@@ -1,4 +1,5 @@
 """Date parsing for nytg, in the New York Times' time zone."""
+
 import datetime
 import zoneinfo
 from collections.abc import Iterator
@@ -50,9 +51,7 @@ def parse_date(value: str, game: str | None = None) -> datetime.date:
     try:
         return datetime.date.fromisoformat(text)
     except ValueError:
-        raise ValueError(
-            f"Invalid date {value!r}: use YYYY-MM-DD, today, yesterday, tomorrow or a weekday"
-        ) from None
+        raise ValueError(f"Invalid date {value!r}: use YYYY-MM-DD, today, yesterday, tomorrow or a weekday") from None
 
 
 def date_range(start: datetime.date, end: datetime.date) -> Iterator[datetime.date]:

@@ -23,6 +23,7 @@ Example, a ``mytool`` command with every nytg command plus a ``db`` group::
 Commands get nytg's root options (--profile, --cookies, --format and
 --version) and error handling for free.
 """
+
 import datetime
 from typing import Any
 

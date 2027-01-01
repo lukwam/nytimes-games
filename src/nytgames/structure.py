@@ -6,6 +6,7 @@ Use the methods on the models: ``CrosswordPuzzle.squares()``,
 puzzles as they are: text square labels, extra clue lists such as "Around",
 and entries that turn corners.
 """
+
 from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
@@ -82,14 +83,19 @@ def squares(puzzle: "CrosswordPuzzle") -> list[Square]:
         if not cell.type:
             result.append(Square(index, row, col, block=True))
             continue
-        result.append(Square(
-            index, row, col, block=False,
-            answer=cell.answer or "",
-            other_answers=tuple((cell.moreAnswers or {}).get("valid", [])),
-            label=cell.label,
-            circled=cell.type == CIRCLED,
-            shaded=cell.type == SHADED,
-        ))
+        result.append(
+            Square(
+                index,
+                row,
+                col,
+                block=False,
+                answer=cell.answer or "",
+                other_answers=tuple((cell.moreAnswers or {}).get("valid", [])),
+                label=cell.label,
+                circled=cell.type == CIRCLED,
+                shaded=cell.type == SHADED,
+            )
+        )
     return result
 
 
@@ -121,22 +127,22 @@ def entries(puzzle: "CrosswordPuzzle") -> list[Entry]:
         for index in clue_list.clues:
             clue = body.clues[index]
             cells = paths[index]
-            crossings = dict.fromkeys(
-                ids[other] for cell in cells for other in by_cell[cell] if other != index
-            )
+            crossings = dict.fromkeys(ids[other] for cell in cells for other in by_cell[cell] if other != index)
             references = dict.fromkeys(ids[r] for r in (clue.relatives or []) if r in ids)
-            result.append(Entry(
-                id=ids[index],
-                number=int(clue.label) if (clue.label or "").isdigit() else None,
-                label=clue.label,
-                direction=clue_list.name,
-                clue="".join(part.get("plain", "") for part in clue.text),
-                answer="".join(grid[c].answer for c in cells),
-                cells=cells,
-                coordinates=tuple(divmod(c, width) for c in cells),
-                crossings=tuple(crossings),
-                references=tuple(references),
-            ))
+            result.append(
+                Entry(
+                    id=ids[index],
+                    number=int(clue.label) if (clue.label or "").isdigit() else None,
+                    label=clue.label,
+                    direction=clue_list.name,
+                    clue="".join(part.get("plain", "") for part in clue.text),
+                    answer="".join(grid[c].answer for c in cells),
+                    cells=cells,
+                    coordinates=tuple(divmod(c, width) for c in cells),
+                    crossings=tuple(crossings),
+                    references=tuple(references),
+                )
+            )
     return result
 
 
@@ -152,9 +158,7 @@ class StrandsWord:
 
 def strands_words(puzzle: "StrandsPuzzle") -> list[StrandsWord]:
     """Return the theme words and the spangram with their paths."""
-    words = [StrandsWord(word, tuple((r, c) for r, c in path))
-             for word, path in puzzle.themeCoords.items()]
+    words = [StrandsWord(word, tuple((r, c) for r, c in path)) for word, path in puzzle.themeCoords.items()]
     if puzzle.spangramCoords:
-        words.append(StrandsWord(puzzle.spangram, tuple((r, c) for r, c in puzzle.spangramCoords),
-                                 spangram=True))
+        words.append(StrandsWord(puzzle.spangram, tuple((r, c) for r, c in puzzle.spangramCoords), spangram=True))
     return words

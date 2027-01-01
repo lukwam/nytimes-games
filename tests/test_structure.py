@@ -1,4 +1,5 @@
 """Puzzle structure tests, using the made-up crossword from test_formats."""
+
 from nytgames.models import ConnectionsPuzzle
 from nytgames.models import StrandsPuzzle
 from tests.test_formats import puzzle
@@ -27,14 +28,25 @@ def test_entries():
 
 
 def test_special_entries():
-    p = puzzle(**{
-        "body.0.cells.0.label": "CW",
-        "body.0.clues": [*puzzle().model_dump()["body"][0]["clues"],
-                         {"cells": [0, 1, 2, 2, 5, 8], "direction": "Around", "relatives": [0],
-                          "text": [{"plain": "Around the corner"}]}],
-        "body.0.clueLists": [{"name": "Across", "clues": [0, 1]}, {"name": "Down", "clues": [2, 3]},
-                             {"name": "Around", "clues": [4]}],
-    })
+    p = puzzle(
+        **{
+            "body.0.cells.0.label": "CW",
+            "body.0.clues": [
+                *puzzle().model_dump()["body"][0]["clues"],
+                {
+                    "cells": [0, 1, 2, 2, 5, 8],
+                    "direction": "Around",
+                    "relatives": [0],
+                    "text": [{"plain": "Around the corner"}],
+                },
+            ],
+            "body.0.clueLists": [
+                {"name": "Across", "clues": [0, 1]},
+                {"name": "Down", "clues": [2, 3]},
+                {"name": "Around", "clues": [4]},
+            ],
+        }
+    )
     assert p.squares()[0].label == "CW"
     around = p.entries()[-1]
     assert (around.id, around.number, around.label) == ("Around-1", None, None)
@@ -46,8 +58,14 @@ def test_special_entries():
 
 def test_strands_words():
     strands = StrandsPuzzle(
-        id=1, clue="Gone fishing", editor="Ed", printDate="2025-06-12", solutions=["HOOK"],
-        spangram="BAIT", startingBoard=["HOOK", "BAIT"], themeCoords={"HOOK": [[0, 0], [0, 1], [0, 2], [0, 3]]},
+        id=1,
+        clue="Gone fishing",
+        editor="Ed",
+        printDate="2025-06-12",
+        solutions=["HOOK"],
+        spangram="BAIT",
+        startingBoard=["HOOK", "BAIT"],
+        themeCoords={"HOOK": [[0, 0], [0, 1], [0, 2], [0, 3]]},
         spangramCoords=[[1, 0], [1, 1], [1, 2], [1, 3]],
     )
     words = strands.words()
@@ -56,10 +74,16 @@ def test_strands_words():
 
 
 def test_connections_board():
-    connections = ConnectionsPuzzle(id=1, status="OK", print_date="2025-06-12", editor="Ed", categories=[
-        {"title": f"G{g}", "cards": [{"content": f"W{g}{i}", "position": 15 - (g * 4 + i)} for i in range(4)]}
-        for g in range(4)
-    ])
+    connections = ConnectionsPuzzle(
+        id=1,
+        status="OK",
+        print_date="2025-06-12",
+        editor="Ed",
+        categories=[
+            {"title": f"G{g}", "cards": [{"content": f"W{g}{i}", "position": 15 - (g * 4 + i)} for i in range(4)]}
+            for g in range(4)
+        ],
+    )
     board = connections.board()
     assert [card.text for card in board[0]] == ["W33", "W32", "W31", "W30"]
     assert len(board) == 4 and all(len(row) == 4 for row in board)

@@ -7,6 +7,7 @@ By default each request is made with the cookies sent to your API. Set
 NYT_COOKIES (for example "NYT-S=...") to use your own cookies for every
 request instead, and keep the API private if you do.
 """
+
 import os
 
 from nytgames import NYTGamesClient

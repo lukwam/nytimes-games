@@ -9,6 +9,7 @@ Runs locally over stdio. Cookies come from NYT_COOKIES or your nytg profile
 (``nytg auth login``), the same as nytg; they are never returned or logged.
 Every tool is read-only except ``export_crossword``, which writes a file.
 """
+
 import datetime
 import functools
 import logging
@@ -39,8 +40,9 @@ try:
     from mcp.server.mcpserver.exceptions import ToolError
     from mcp_types import ToolAnnotations
 except ImportError as err:  # pragma: no cover
-    raise ImportError('nytg-mcp needs the mcp extra. Install it with: pip install "nytimes-games[mcp]"',
-                      name=err.name) from err
+    raise ImportError(
+        'nytg-mcp needs the mcp extra. Install it with: pip install "nytimes-games[mcp]"', name=err.name
+    ) from err
 
 INSTRUCTIONS = """\
 Tools for the New York Times Games: Wordle, Connections, Strands, Spelling
@@ -87,6 +89,7 @@ def day(value: str, game: str | None = None) -> datetime.date:
 
 def nyt_errors(fn):
     """Turn NYT errors into tool errors with messages an agent can act on."""
+
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         try:
@@ -94,11 +97,15 @@ def nyt_errors(fn):
         except ToolError:
             raise
         except NYTGamesAuthenticationError:
-            raise ToolError("NYT rejected the request: this needs the user's NYT cookies, which are missing "
-                            "or have expired. They can run `nytg auth login` or set NYT_COOKIES.") from None
+            raise ToolError(
+                "NYT rejected the request: this needs the user's NYT cookies, which are missing "
+                "or have expired. They can run `nytg auth login` or set NYT_COOKIES."
+            ) from None
         except NYTGamesNoProfileError:
-            raise ToolError("The user's NYT account has no NYT Games profile, so there are no stats yet. NYT "
-                            "creates one when they first play a game while signed in.") from None
+            raise ToolError(
+                "The user's NYT account has no NYT Games profile, so there are no stats yet. NYT "
+                "creates one when they first play a game while signed in."
+            ) from None
         except NYTGamesNotFoundError:
             raise ToolError("Not found: NYT has nothing for that date or ID.") from None
         except NYTGamesRateLimitError as err:
@@ -115,12 +122,14 @@ def nyt_errors(fn):
         except ValueError as err:
             # Cookie and date errors; their messages never include cookie values.
             raise ToolError(str(err)) from None
+
     return wrapper
 
 
 def tool(annotations: ToolAnnotations = READ_ONLY):
     def decorator(fn):
         return server.tool(annotations=annotations)(nyt_errors(fn))
+
     return decorator
 
 
@@ -198,8 +207,7 @@ def letter_boxed(date: str = "today", include_answers: bool = False) -> dict[str
 
     NYT's solution and the full list of accepted words are only included with include_answers.
     """
-    return views.letter_boxed_view(client().letter_boxed(day(date, "letter-boxed").isoformat()),
-                                   include_answers)
+    return views.letter_boxed_view(client().letter_boxed(day(date, "letter-boxed").isoformat()), include_answers)
 
 
 @tool()
@@ -218,8 +226,11 @@ def crossword(
     include_answers.
     """
     nyt = client()
-    puzzle = (nyt.crossword_by_id(puzzle_id) if puzzle_id is not None
-              else nyt.crossword(type, day(date, f"crossword-{type}").isoformat()))
+    puzzle = (
+        nyt.crossword_by_id(puzzle_id)
+        if puzzle_id is not None
+        else nyt.crossword(type, day(date, f"crossword-{type}").isoformat())
+    )
     return views.crossword_view(puzzle, type, include_answers, clues=False, entries=True)
 
 
@@ -248,8 +259,10 @@ def puzzle_archive(
     Some dates have two crosswords (such as 2022-12-31); get each with crossword(puzzle_id=...).
     """
     start, end = day(date_start, game.replace("_", "-")), day(date_end)
-    return [{"id": p.id, "print_date": p.print_date, "byline": p.byline, "editor": p.editor}
-            for p in client().archive(game, start.isoformat(), end.isoformat())]
+    return [
+        {"id": p.id, "print_date": p.print_date, "byline": p.byline, "editor": p.editor}
+        for p in client().archive(game, start.isoformat(), end.isoformat())
+    ]
 
 
 # The user's own data
@@ -261,8 +274,10 @@ def stats() -> dict[str, Any]:
     full details, such as the Wordle guess distribution and crossword times by weekday. Needs cookies.
     """
     player = client().player_stats()
-    return {"summary": views.summary_rows(player.stats),
-            "details": player.stats.model_dump(mode="json", by_alias=True, exclude_none=True)}
+    return {
+        "summary": views.summary_rows(player.stats),
+        "details": player.stats.model_dump(mode="json", by_alias=True, exclude_none=True),
+    }
 
 
 @tool()
@@ -281,7 +296,9 @@ def window(date_start: str | None, date_end: str | None, game: str) -> tuple[dat
 
 @tool()
 def crossword_history(
-    type: CrosswordType = "daily", date_start: str | None = None, date_end: str | None = None,
+    type: CrosswordType = "daily",
+    date_start: str | None = None,
+    date_end: str | None = None,
 ) -> list[dict[str, Any]]:
     """Get the user's crossword results for a date range (default: the last 30 days): solved,
     percent filled, solve time in seconds, gold star and whether help was used. Needs cookies.
@@ -368,8 +385,11 @@ def export_crossword(
     if target.exists() and not overwrite:
         raise ToolError(f"{target} already exists; set overwrite to replace it")
     nyt = client()
-    puzzle = (nyt.crossword_by_id(puzzle_id) if puzzle_id is not None
-              else nyt.crossword(type, day(date, f"crossword-{type}").isoformat()))
+    puzzle = (
+        nyt.crossword_by_id(puzzle_id)
+        if puzzle_id is not None
+        else nyt.crossword(type, day(date, f"crossword-{type}").isoformat())
+    )
     game = nyt.crossword_game(puzzle.id, type) if include_progress else None
     data = formats.export(puzzle, fmt, game, title=views.export_title(puzzle, type))
     try:
@@ -377,8 +397,14 @@ def export_crossword(
     except FileExistsError:
         # Checked again here: the file may have been created while the puzzle was fetched.
         raise ToolError(f"{target} already exists; set overwrite to replace it") from None
-    return {"path": str(target.resolve()), "format": fmt, "bytes": len(data), "puzzle_id": puzzle.id,
-            "date": puzzle.publicationDate, "notes": formats.fidelity(puzzle, fmt, game)}
+    return {
+        "path": str(target.resolve()),
+        "format": fmt,
+        "bytes": len(data),
+        "puzzle_id": puzzle.id,
+        "date": puzzle.publicationDate,
+        "notes": formats.fidelity(puzzle, fmt, game),
+    }
 
 
 def main() -> None:

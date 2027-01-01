@@ -4,6 +4,7 @@
 twin: same methods, same arguments, same results, but awaited. Both run the
 operations defined once in `_Operations`.
 """
+
 import datetime
 import functools
 import inspect
@@ -130,8 +131,10 @@ def check_cookies(cookies: dict[str, str]) -> dict[str, str]:
         if not COOKIE_NAME.match(name):
             raise ValueError("A cookie has an invalid name (cookie values aren't shown)")
         if COOKIE_VALUE_FORBIDDEN.search(value):
-            raise ValueError(f"The {name} cookie's value has characters that can't be sent "
-                             "(such as line breaks or semicolons); its value isn't shown")
+            raise ValueError(
+                f"The {name} cookie's value has characters that can't be sent "
+                "(such as line breaks or semicolons); its value isn't shown"
+            )
     return cookies
 
 
@@ -143,7 +146,7 @@ def get_game_data(body: str | bytes) -> dict | None:
         script_content = script_tag.string
         if script_content.startswith("window.gameData = {"):
             try:
-                return json.loads(script_content[len("window.gameData = "):])
+                return json.loads(script_content[len("window.gameData = ") :])
             except json.JSONDecodeError:
                 raise NYTGamesParseError("The Spelling Bee page's game data isn't valid JSON") from None
     return None
@@ -153,8 +156,14 @@ class _Operations:
     """Every request the clients make, written once as generators (see
     nytgames.transport). NYTGamesClient and AsyncNYTGamesClient run them."""
 
-    def __init__(self, cookies: Cookies = None, user_agent: str = USER_AGENT, retries: int = 3,
-                 backoff: float = 0.5, base_url: str = NYT_BASE_URL):
+    def __init__(
+        self,
+        cookies: Cookies = None,
+        user_agent: str = USER_AGENT,
+        retries: int = 3,
+        backoff: float = 0.5,
+        base_url: str = NYT_BASE_URL,
+    ):
         self._settings = Settings(parse_cookies(cookies), user_agent, retries, backoff, base_url.rstrip("/"))
 
     @property
@@ -197,7 +206,7 @@ class _Operations:
     def _archive_window(self, game: str, start: datetime.date, end: datetime.date) -> list[ArchivePuzzle]:
         """Fetch one window, splitting it if NYT's 31 puzzle limit may have cut it short."""
         try:
-            response = (yield Request(f"/svc/games/v1/archive/{game}/{start}/{end}"))
+            response = yield Request(f"/svc/games/v1/archive/{game}/{start}/{end}")
         except NYTGamesHTTPError as error:
             # NYT moves the end back to its latest puzzle, so a window that
             # starts after it is "end before start": there are no puzzles.
@@ -209,8 +218,9 @@ class _Operations:
         if len(response) < ARCHIVE_DAYS or start == end:
             return parse_list(ArchivePuzzle, response)
         middle = start + (end - start) // 2
-        return ((yield from _Operations._archive_window(self, game, start, middle))
-                + (yield from _Operations._archive_window(self, game, middle + datetime.timedelta(days=1), end)))
+        return (yield from _Operations._archive_window(self, game, start, middle)) + (
+            yield from _Operations._archive_window(self, game, middle + datetime.timedelta(days=1), end)
+        )
 
     # Badges
     def trophy_case(self, game: BadgeGame | str) -> TrophyCase:
@@ -231,7 +241,7 @@ class _Operations:
         """
         result = TrophyCase()
         for game in games:
-            case = (yield from _Operations.trophy_case(self, game))
+            case = yield from _Operations.trophy_case(self, game)
             result.user_id = result.user_id or case.user_id
             result.trophies.update(case.trophies)
         return result
@@ -243,7 +253,7 @@ class _Operations:
         Drops come out on Wednesdays, starting 2026-08-26 (earlier dates
         return that first week), and NYT serves the next week's drop early.
         """
-        response = (yield Request(f"/svc/games/bonus/week/v1/{date}.json"))
+        response = yield Request(f"/svc/games/bonus/week/v1/{date}.json")
         if not isinstance(response, dict) or not isinstance(response.get("bonus_puzzles_week"), dict):
             raise NYTGamesParseError("NYT's bonus week response has no bonus_puzzles_week")
         return parse(BonusWeek, response["bonus_puzzles_week"])
@@ -257,7 +267,7 @@ class _Operations:
             if not next_drop or next_drop > date_end or next_drop <= weeks[-1].drop_date:
                 return weeks
             try:
-                week = (yield from _Operations.bonus_week(self, next_drop))
+                week = yield from _Operations.bonus_week(self, next_drop)
             except NYTGamesNotFoundError:  # not published yet
                 return weeks
             if week.drop_date <= weeks[-1].drop_date:
@@ -267,8 +277,11 @@ class _Operations:
     def bonus_puzzle(self, listing: BonusPuzzleListing):
         """Return a bonus puzzle from its listing in a BonusWeek: a
         WordleInOnePuzzle, ConnectionsPuzzle, StrandsPuzzle or CrosswordPuzzle."""
-        fetch = {"wordle-in-one": _Operations.wordle_in_one, "connections": _Operations.connections_bonus,
-                 "strands": _Operations.strands_bonus}.get(listing.game)
+        fetch = {
+            "wordle-in-one": _Operations.wordle_in_one,
+            "connections": _Operations.connections_bonus,
+            "strands": _Operations.strands_bonus,
+        }.get(listing.game)
         if fetch:
             return (yield from fetch(self, listing.slug))
         if listing.game == "crossword":
@@ -294,10 +307,10 @@ class _Operations:
         string or a list of up to 30 IDs. `states` only includes puzzles the
         user has played.
         """
-        response = (yield Request(
+        response = yield Request(
             "/svc/games/state/wordle_in_one/latests",
             params={"puzzle_ids": join_puzzle_ids(puzzle_ids)},
-        ))
+        )
         return parse(WordleInOneLatest, response)
 
     # Connections
@@ -313,10 +326,10 @@ class _Operations:
         `bonus` for bonus puzzles (Connections 3x3).
         """
         game = "connections_bonus" if bonus else "connections"
-        response = (yield Request(
+        response = yield Request(
             f"/svc/games/state/{game}/latests",
             params={"puzzle_ids": join_puzzle_ids(puzzle_ids)},
-        ))
+        )
         return parse(ConnectionsLatest, response)
 
     # Crosswords
@@ -376,21 +389,23 @@ class _Operations:
         if "NYT-S" in self._settings.cookies:
             ids = [puzzle.id for puzzle in puzzles]
             for i in range(0, len(ids), STATE_BATCH):
-                game = yield from _Operations.crossword_game(self, ids[i:i + STATE_BATCH], kind)
+                game = yield from _Operations.crossword_game(self, ids[i : i + STATE_BATCH], kind)
                 progress.update({int(state.puzzle_id): state.game_data for state in game.states})
         results = []
         for puzzle in puzzles:
             data = progress.get(puzzle.id)
-            results.append(CrosswordPuzzleListItem(
-                author=puzzle.byline,
-                editor=puzzle.editor,
-                percent_filled=round(100 * (data.completionFraction or 0)) if data else 0,
-                print_date=puzzle.print_date,
-                publish_type=kind,
-                puzzle_id=puzzle.id,
-                solved=bool(data and data.firstSolve),
-                star=data.star if data else None,
-            ))
+            results.append(
+                CrosswordPuzzleListItem(
+                    author=puzzle.byline,
+                    editor=puzzle.editor,
+                    percent_filled=round(100 * (data.completionFraction or 0)) if data else 0,
+                    print_date=puzzle.print_date,
+                    publish_type=kind,
+                    puzzle_id=puzzle.id,
+                    solved=bool(data and data.firstSolve),
+                    star=data.star if data else None,
+                )
+            )
         if sort_order == "desc":
             results.reverse()
         return CrosswordPuzzlesList(results=results)
@@ -406,10 +421,10 @@ class _Operations:
         to 30 IDs. `states` only includes puzzles the user has played.
         """
         publish_type = CrosswordPublishType(publish_type).value
-        response = (yield Request(
+        response = yield Request(
             f"/svc/games/state/crossword_{publish_type}/latests",
             params={"puzzle_ids": join_puzzle_ids(puzzle_id)},
-        ))
+        )
         return parse(CrosswordGame, response)
 
     def crossword_oracle(
@@ -428,10 +443,10 @@ class _Operations:
         NYTGamesNoProfileError for accounts that have never played a game
         while signed in, which have no NYT Games profile yet.
         """
-        response = (yield Request(
+        response = yield Request(
             "/svc/games/state/wordleV2/latests",
             params={"puzzle_ids": "0"},
-        ))
+        )
         if not isinstance(response, dict) or not response.get("player"):
             raise NYTGamesNoProfileError(
                 "This NYT account has no NYT Games profile yet; NYT creates one when the "
@@ -455,7 +470,7 @@ class _Operations:
 
         Raises ValueError if the page does not contain the game data.
         """
-        page = (yield Request("/puzzles/spelling-bee", kind="text"))
+        page = yield Request("/puzzles/spelling-bee", kind="text")
         game_data = get_game_data(page)
         if game_data is None:
             raise NYTGamesParseError("Spelling Bee game data not found in the page")
@@ -470,7 +485,7 @@ class _Operations:
         it works with spelling_bee_hints(). Dates without a puzzle raise
         NYTGamesNotFoundError.
         """
-        response = (yield Request(f"/svc/spelling-bee/v1/{date}.json"))
+        response = yield Request(f"/svc/spelling-bee/v1/{date}.json")
         return parse(SpellingBeePuzzle, response).to_game_day()
 
     def spelling_bee_puzzles(self) -> dict[str, SpellingBeeGameDay]:
@@ -479,7 +494,7 @@ class _Operations:
         The page includes today's puzzle and the puzzles back to the start of
         last week (about two weeks). Older puzzles are not available.
         """
-        game_data = (yield from _Operations.spelling_bee(self))
+        game_data = yield from _Operations.spelling_bee(self)
         past = game_data.pastPuzzles
         puzzles = [game_data.today, game_data.yesterday, *past.thisWeek, *past.lastWeek]
         return {puzzle.printDate: puzzle for puzzle in sorted(puzzles, key=lambda p: p.printDate)}
@@ -491,10 +506,10 @@ class _Operations:
         to 30 IDs (NYT returns HTTP 400 for more). With no IDs, `states` is
         empty.
         """
-        response = (yield Request(
+        response = yield Request(
             "/svc/games/state/spelling_bee/latests",
             params={"puzzle_ids": join_puzzle_ids(puzzle_ids)},
-        ))
+        )
         return parse(SpellingBeeLatest, response)
 
     # Strands
@@ -510,10 +525,10 @@ class _Operations:
         `bonus` for bonus puzzles (Colorful Strands).
         """
         game = "strands_bonus" if bonus else "strands"
-        response = (yield Request(
+        response = yield Request(
             f"/svc/games/state/{game}/latests",
             params={"puzzle_ids": join_puzzle_ids(puzzle_ids)},
-        ))
+        )
         return parse(StrandsLatest, response)
 
     # Wordle
@@ -524,12 +539,16 @@ class _Operations:
         opened WordleBot; earlier games aren't available. When there are
         several (one each time you open WordleBot), the latest is returned.
         """
-        entries = (yield Request(WORDLEBOT_URL))
+        entries = yield Request(WORDLEBOT_URL)
         if not isinstance(entries, list):
             raise NYTGamesParseError(f"NYT's WordleBot response wasn't a JSON list (got {type(entries).__name__})")
         analyses = [
-            parse(WordleBotAnalysis, entry["content"], created_at=entry.get("created_at"),
-                  response_id=entry.get("response_id"))
+            parse(
+                WordleBotAnalysis,
+                entry["content"],
+                created_at=entry.get("created_at"),
+                response_id=entry.get("response_id"),
+            )
             for entry in entries
             if isinstance(entry, dict) and isinstance(entry.get("content"), dict) and entry["content"].get("guesses")
         ]
@@ -554,10 +573,10 @@ class _Operations:
 
         `puzzle_ids` is a puzzle ID, a comma separated string or a list of IDs.
         """
-        response = (yield Request(
+        response = yield Request(
             "/svc/games/state/wordleV2/latests",
             params={"puzzle_ids": join_puzzle_ids(puzzle_ids)},
-        ))
+        )
         return parse(WordlePuzzlesList, response)
 
 
@@ -655,6 +674,7 @@ def _sync_method(operation):
     @functools.wraps(operation)
     def method(self, *args, **kwargs):
         return run_sync(self._http, self._settings, operation(self, *args, **kwargs))
+
     return method
 
 
@@ -662,6 +682,7 @@ def _async_method(operation):
     @functools.wraps(operation)
     async def method(self, *args, **kwargs):
         return await run_async(self._http, self._settings, operation(self, *args, **kwargs))
+
     return method
 
 

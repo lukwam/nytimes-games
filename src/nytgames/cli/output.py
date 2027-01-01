@@ -8,6 +8,7 @@ renders it as Rich tables. ``emit()`` then prints it in the requested format:
 - ``csv``: one row per item, with nested fields flattened to dotted columns
 - ``value(FIELD,...)``: tab separated values, one line per item, for scripts
 """
+
 import csv
 import json
 import re
@@ -29,7 +30,6 @@ err_console = Console(stderr=True)
 
 FORMATS = ("table", "json", "yaml", "csv")
 VALUE_RE = re.compile(r"^value\((?P<fields>.*)\)$")
-
 
 
 TableRenderer = Callable[[Any], Iterable[RenderableType]]
@@ -84,8 +84,9 @@ def emit(data: Any, fmt: str | None = None, table: TableRenderer | None = None) 
         try:
             import yaml
         except ImportError:
-            raise typer.BadParameter("The yaml format needs PyYAML: pip install pyyaml",
-                                     param_hint="'--format'") from None
+            raise typer.BadParameter(
+                "The yaml format needs PyYAML: pip install pyyaml", param_hint="'--format'"
+            ) from None
         sys.stdout.write(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
     elif fmt == "csv":
         write_csv(data)

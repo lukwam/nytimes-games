@@ -5,6 +5,7 @@ receive the decoded responses. `run_sync` drives one with an `httpx.Client`,
 `run_async` with an `httpx.AsyncClient`, so both clients share every URL,
 parser and error rule.
 """
+
 import asyncio
 import datetime
 import email.utils
@@ -44,6 +45,7 @@ class Request:
     how to decode the body: "json" or "text". `not_found` is the message for
     a 404.
     """
+
     url: str
     params: dict[str, Any] = field(default_factory=dict)
     kind: str = "json"
@@ -57,6 +59,7 @@ Operation = Generator[Request, Any, Any]
 @dataclass
 class Settings:
     """What both clients need to send requests."""
+
     cookies: dict[str, str]
     user_agent: str
     retries: int = 3
@@ -90,7 +93,7 @@ def retry_after(response: httpx.Response) -> float | None:
 def _delay(settings: Settings, attempt: int, response: httpx.Response | None) -> float:
     """The wait before the next attempt: the exponential backoff (capped at
     BACKOFF_CAP), or the response's Retry-After when that's longer."""
-    wait = min(settings.backoff * (2 ** attempt), BACKOFF_CAP)
+    wait = min(settings.backoff * (2**attempt), BACKOFF_CAP)
     after = retry_after(response) if response is not None else None
     return max(wait, after or 0)
 
@@ -127,8 +130,9 @@ def _decode(request: Request, response: httpx.Response):
     if status >= 400:
         message = f"HTTP {status} for {response.request.url}"
         if status == 429:
-            raise NYTGamesRateLimitError(message, status_code=status, response=response,
-                                         retry_after=retry_after(response))
+            raise NYTGamesRateLimitError(
+                message, status_code=status, response=response, retry_after=retry_after(response)
+            )
         if status == 404:
             raise NYTGamesNotFoundError(request.not_found or message, status_code=status, response=response)
         if status in (401, 403):

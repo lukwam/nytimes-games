@@ -2,6 +2,7 @@
 
 Answers are hidden unless --answers is given, in every output format.
 """
+
 import enum
 from pathlib import Path
 from typing import Annotated
@@ -21,7 +22,8 @@ from nytgames.cli.state import date_arg
 from nytgames.cli.state import state
 
 WeekArgument = Annotated[
-    str, typer.Argument(help="Any day in the week: YYYY-MM-DD, today, yesterday or a weekday.", show_default=True),
+    str,
+    typer.Argument(help="Any day in the week: YYYY-MM-DD, today, yesterday or a weekday.", show_default=True),
 ]
 
 
@@ -55,13 +57,20 @@ def week(date: WeekArgument = "today", fmt: FormatOption = None) -> None:
     data = views.bonus_week_view(fetch_week(date))
 
     def table(data):
-        t = Table(title=f"Bonus Puzzles, week of {data['drop_date']}" + (" (free)" if data["free"] else ""),
-                  title_justify="left", header_style="bold")
+        t = Table(
+            title=f"Bonus Puzzles, week of {data['drop_date']}" + (" (free)" if data["free"] else ""),
+            title_justify="left",
+            header_style="bold",
+        )
         for column in ("Puzzle", "", "By", "ID"):
             t.add_column(column)
         for p in data["puzzles"]:
-            t.add_row(p["title"], Text(p["subtitle"] or "", style="dim"), (p["byline"] or "").removeprefix("By "),
-                      str(p["id"]))
+            t.add_row(
+                p["title"],
+                Text(p["subtitle"] or "", style="dim"),
+                (p["byline"] or "").removeprefix("By "),
+                str(p["id"]),
+            )
         yield t
 
     emit(data, fmt, table)
@@ -76,8 +85,11 @@ def wordle_in_one(date: WeekArgument = "today", answers: AnswersOption = False, 
         yield Text(f"{data['title']} {data['date']}", style="bold")
         t = Table(show_header=False, box=None)
         for i, r in enumerate(data["rounds"]):
-            t.add_row(f"{i + 1}", puzzles.tiles(r["start"], "bold white on grey37"),
-                      *([puzzles.tiles(r["solution"])] if "solution" in r else []))
+            t.add_row(
+                f"{i + 1}",
+                puzzles.tiles(r["start"], "bold white on grey37"),
+                *([puzzles.tiles(r["solution"])] if "solution" in r else []),
+            )
         yield t
 
     emit(data, fmt, table)
@@ -86,15 +98,15 @@ def wordle_in_one(date: WeekArgument = "today", answers: AnswersOption = False, 
 def connections(date: WeekArgument = "today", answers: AnswersOption = False, fmt: FormatOption = None) -> None:
     """Show Connections 3x3: the board, or the groups with --answers."""
     listing = find(date, "connections")
-    emit(views.bonus_puzzle_view(listing, state.client().bonus_puzzle(listing), answers), fmt,
-         puzzles.connections_table)
+    emit(
+        views.bonus_puzzle_view(listing, state.client().bonus_puzzle(listing), answers), fmt, puzzles.connections_table
+    )
 
 
 def strands(date: WeekArgument = "today", answers: AnswersOption = False, fmt: FormatOption = None) -> None:
     """Show Colorful Strands: the theme and board, and the words with --answers."""
     listing = find(date, "strands")
-    emit(views.bonus_puzzle_view(listing, state.client().bonus_puzzle(listing), answers), fmt,
-         puzzles.strands_table)
+    emit(views.bonus_puzzle_view(listing, state.client().bonus_puzzle(listing), answers), fmt, puzzles.strands_table)
 
 
 class BonusCrossword(str, enum.Enum):
@@ -104,15 +116,15 @@ class BonusCrossword(str, enum.Enum):
 
 
 def crossword(
-    kind: Annotated[BonusCrossword, typer.Argument(help="mini (Mystery Mini), easy or special.")]
-    = BonusCrossword.mini,
+    kind: Annotated[BonusCrossword, typer.Argument(help="mini (Mystery Mini), easy or special.")] = BonusCrossword.mini,
     date: WeekArgument = "today",
     answers: AnswersOption = False,
     clues: Annotated[bool, typer.Option(help="Show the clues.")] = True,
     save: Annotated[
         Optional[Path],
-        typer.Option("--save", "-o", help="Save as a crossword file: .puz, .ipuz or .xml (Crossword Compiler).",
-                     dir_okay=False),
+        typer.Option(
+            "--save", "-o", help="Save as a crossword file: .puz, .ipuz or .xml (Crossword Compiler).", dir_okay=False
+        ),
     ] = None,
     progress: Annotated[bool, typer.Option("--progress", help="Include your saved progress in --save.")] = False,
     fmt: FormatOption = None,

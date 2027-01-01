@@ -1,4 +1,5 @@
 """write_file: no-clobber creation and safe replacement."""
+
 import os
 import stat
 import subprocess
@@ -75,8 +76,7 @@ for overwrite in (False, True):
     write_file(path, b"synthetic progress", overwrite=overwrite)
     print(oct(stat.S_IMODE(path.stat().st_mode)))
 """
-    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)],
-                            capture_output=True, text=True, check=True)
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], capture_output=True, text=True, check=True)
     assert result.stdout.split() == [oct(mode), oct(mode)]
 
 
@@ -106,12 +106,15 @@ def test_overwrite_replaces_a_symlink_instead_of_following_it(tmp_path):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX permissions")
-@pytest.mark.parametrize("umask,existing,final", [
-    (0o022, 0o600, 0o600),  # replacing a private file under the usual umask (#56)
-    (0o022, 0o644, 0o644),
-    (0o022, None, 0o644),
-    (0o077, None, 0o600),
-])
+@pytest.mark.parametrize(
+    "umask,existing,final",
+    [
+        (0o022, 0o600, 0o600),  # replacing a private file under the usual umask (#56)
+        (0o022, 0o644, 0o644),
+        (0o022, None, 0o644),
+        (0o077, None, 0o600),
+    ],
+)
 def test_the_temporary_file_is_private_while_it_holds_the_data(tmp_path, umask, existing, final):
     """With overwrite, the data is never more readable in the temporary file
     than in the final one. Observed after the data is written and before the
@@ -139,18 +142,20 @@ os.umask({umask})
 files.write_file(path, payload, overwrite=True)
 print(seen, oct(stat.S_IMODE(path.stat().st_mode)))
 """
-    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)],
-                            capture_output=True, text=True, check=True)
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], capture_output=True, text=True, check=True)
     assert result.stdout.strip() == f"[('0o600', True)] {oct(final)}"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX permissions")
-@pytest.mark.parametrize("umask,existing,final", [
-    (0o022, 0o600, 0o600),  # replacing a private file under the usual umask (#56)
-    (0o022, 0o644, 0o644),
-    (0o022, None, 0o644),
-    (0o077, None, 0o600),
-])
+@pytest.mark.parametrize(
+    "umask,existing,final",
+    [
+        (0o022, 0o600, 0o600),  # replacing a private file under the usual umask (#56)
+        (0o022, 0o644, 0o644),
+        (0o022, None, 0o644),
+        (0o077, None, 0o600),
+    ],
+)
 def test_the_temporary_file_is_private_from_creation(tmp_path, umask, existing, final):
     """The temporary file is 0600 the moment it's created, before any chmod, so
     no one can open it early and keep reading. A new destination's mode comes
@@ -180,8 +185,7 @@ os.umask({umask})
 files.write_file(path, b"new synthetic private content", overwrite=True)
 print(created, oct(stat.S_IMODE(path.stat().st_mode)), sorted(p.name for p in root.iterdir()))
 """
-    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)],
-                            capture_output=True, text=True, check=True)
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], capture_output=True, text=True, check=True)
     probe = [] if existing else [("probe", oct(final), 0)]
     assert result.stdout.strip() == f"{[('tmp', '0o600', 0)] + probe} {oct(final)} ['export.puz']"
 

@@ -7,6 +7,7 @@ Uses the games archive to list the puzzles, then each puzzle's entries.
 
 Prints answers (spoilers) from the puzzles in the range.
 """
+
 import argparse
 import collections
 import datetime
@@ -35,10 +36,12 @@ def main() -> None:
                 clues[entry.answer].append((listed.print_date, entry.id, entry.clue))
         time.sleep(0.2)  # be polite to NYT
 
-    repeated = sorted(((answer, uses) for answer, uses in clues.items() if len(uses) > 1),
-                      key=lambda item: (-len(item[1]), item[0]))
-    print(f"{len(puzzles)} {args.type} crosswords, {len(clues)} different answers, "
-          f"{len(repeated)} used more than once\n")
+    repeated = sorted(
+        ((answer, uses) for answer, uses in clues.items() if len(uses) > 1), key=lambda item: (-len(item[1]), item[0])
+    )
+    print(
+        f"{len(puzzles)} {args.type} crosswords, {len(clues)} different answers, {len(repeated)} used more than once\n"
+    )
     for answer, uses in repeated[:15]:
         print(f"{answer} ({len(uses)} times)")
         for date, entry_id, clue in uses:

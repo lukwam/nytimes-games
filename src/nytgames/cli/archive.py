@@ -1,4 +1,5 @@
 """nytg archive: save puzzles as JSON files, one per date."""
+
 import datetime
 import enum
 import functools
@@ -89,9 +90,9 @@ def archive(
     game: Annotated[ArchiveGame, typer.Argument(help="The game to archive.")],
     start: Annotated[str, typer.Option("--from", help='First date, or "first" for the first puzzle.')] = "today",
     end: Annotated[str, typer.Option("--to", help="Last date.")] = "today",
-    out: Annotated[
-        Path, typer.Option("--out", "-o", help="Directory to save into.", file_okay=False)
-    ] = Path("nyt-archive"),
+    out: Annotated[Path, typer.Option("--out", "-o", help="Directory to save into.", file_okay=False)] = Path(
+        "nyt-archive"
+    ),
     delay: Annotated[float, typer.Option(help="Seconds to wait between requests.", min=0)] = 0.25,
     overwrite: Annotated[bool, typer.Option(help="Download dates that are already saved.")] = False,
     file_format: Annotated[
@@ -121,40 +122,70 @@ def archive(
     directory.mkdir(parents=True, exist_ok=True)
     days = list(date_range(first, last))
     items, missing = archive_items(state.client(), game, days)
-    result: dict[str, Optional[object]] = {"game": game.value, "directory": str(directory),
-                                           "format": file_format, "saved": 0, "skipped": 0,
-                                           "updated": [], "missing": missing, "unsupported": [],
-                                           "errors": []}
+    result: dict[str, Optional[object]] = {
+        "game": game.value,
+        "directory": str(directory),
+        "format": file_format,
+        "saved": 0,
+        "skipped": 0,
+        "updated": [],
+        "missing": missing,
+        "unsupported": [],
+        "errors": [],
+    }
     manifest_path = directory / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {"files": {}}
     columns = (TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeRemainingColumn())
     try:
-        archive_days(items, directory, file_format, overwrite, delay, manifest, result,
-                     Progress(*columns, console=err_console, transient=True), game)
+        archive_days(
+            items,
+            directory,
+            file_format,
+            overwrite,
+            delay,
+            manifest,
+            result,
+            Progress(*columns, console=err_console, transient=True),
+            game,
+        )
     finally:
         # Atomic, so an interrupted run leaves the previous complete manifest.
         write_file(manifest_path, (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode(), overwrite=True)
 
     def table(data):
-        yield key_value_table({
-            "Saved": data["saved"],
-            "Already saved": data["skipped"],
-            "Changed by NYT": ", ".join(data["updated"]) if len(data["updated"]) <= 5
-            else f"{len(data['updated'])} dates",
-            "No puzzle": ", ".join(data["missing"]) if len(data["missing"]) <= 5
-            else f"{len(data['missing'])} dates",
-            "Can't save as " + data["format"]: len(data["unsupported"]),
-            "Errors": len(data["errors"]),
-            "Directory": data["directory"],
-        }, title=f"[bold]Archived {data['game']}[/bold]")
+        yield key_value_table(
+            {
+                "Saved": data["saved"],
+                "Already saved": data["skipped"],
+                "Changed by NYT": ", ".join(data["updated"])
+                if len(data["updated"]) <= 5
+                else f"{len(data['updated'])} dates",
+                "No puzzle": ", ".join(data["missing"])
+                if len(data["missing"]) <= 5
+                else f"{len(data['missing'])} dates",
+                "Can't save as " + data["format"]: len(data["unsupported"]),
+                "Errors": len(data["errors"]),
+                "Directory": data["directory"],
+            },
+            title=f"[bold]Archived {data['game']}[/bold]",
+        )
 
     emit(result, fmt, table)
     if result["errors"]:
         raise typer.Exit(1)
 
 
-def archive_days(items, directory: Path, file_format: str, overwrite: bool, delay: float,
-                 manifest: dict, result: dict, progress_bar: Progress, game: ArchiveGame) -> None:
+def archive_days(
+    items,
+    directory: Path,
+    file_format: str,
+    overwrite: bool,
+    delay: float,
+    manifest: dict,
+    result: dict,
+    progress_bar: Progress,
+    game: ArchiveGame,
+) -> None:
     """Fetch and save each item, updating the manifest and result."""
     with progress_bar as progress:
         task = progress.add_task(f"Archiving {game.value}", total=len(items))
@@ -164,8 +195,11 @@ def archive_days(items, directory: Path, file_format: str, overwrite: bool, dela
                 # A file without a manifest entry, such as one saved by a run
                 # interrupted before its manifest was, is recorded as it is.
                 if path.name not in manifest["files"]:
-                    manifest["files"][path.name] = {"date": day, "retrieved_at": None,
-                                                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+                    manifest["files"][path.name] = {
+                        "date": day,
+                        "retrieved_at": None,
+                        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                    }
                 result["skipped"] += 1
                 progress.advance(task)
                 continue
@@ -179,8 +213,9 @@ def archive_days(items, directory: Path, file_format: str, overwrite: bool, dela
                 result["errors"].append({"date": day, "error": str(err)})
             else:
                 if file_format == "json":
-                    content = (json.dumps(puzzle.model_dump(mode="json", by_alias=True),
-                                          ensure_ascii=False, indent=2) + "\n").encode()
+                    content = (
+                        json.dumps(puzzle.model_dump(mode="json", by_alias=True), ensure_ascii=False, indent=2) + "\n"
+                    ).encode()
                 else:
                     try:
                         content = formats.export(puzzle, file_format)
@@ -211,8 +246,13 @@ def save(path: Path, content: bytes, day: str, puzzle, manifest: dict, result: d
             fetched = ((previous or {}).get("retrieved_at") or "unknown").replace(":", "")
             revision = path.parent / "revisions" / f"{path.stem}.{fetched}{path.suffix}"
             write_file(revision, path.read_bytes(), overwrite=True)
-            revisions.append({"file": f"revisions/{revision.name}", "sha256": old_digest,
-                              "retrieved_at": (previous or {}).get("retrieved_at")})
+            revisions.append(
+                {
+                    "file": f"revisions/{revision.name}",
+                    "sha256": old_digest,
+                    "retrieved_at": (previous or {}).get("retrieved_at"),
+                }
+            )
             result["updated"].append(day)
     write_file(path, content, overwrite=True)
     manifest["files"][path.name] = {

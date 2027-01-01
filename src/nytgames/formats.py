@@ -17,6 +17,7 @@ circles in .puz.
 NYT puzzles are copyrighted by The New York Times; exported files are for
 personal use.
 """
+
 import datetime
 import json
 import re
@@ -48,6 +49,7 @@ Game = CrosswordGame | CrosswordGameState | CrosswordGameData | None
 @dataclass
 class Square:
     """One square of the grid."""
+
     block: bool
     solution: str = ""
     label: int | None = None
@@ -68,6 +70,7 @@ class Clue:
 @dataclass
 class Grid:
     """A crossword in a format-neutral shape."""
+
     width: int
     height: int
     squares: list[Square]
@@ -131,13 +134,15 @@ def to_grid(puzzle: CrosswordPuzzle, game: Game = None, title: str | None = None
             continue
         if isinstance(cell.label, str):
             text_labels.append(cell.label)
-        squares.append(Square(
-            block=False,
-            solution=cell.answer or "",
-            label=cell.label if isinstance(cell.label, int) else None,
-            circled=cell.type == CIRCLED,
-            shaded=cell.type == SHADED,
-        ))
+        squares.append(
+            Square(
+                block=False,
+                solution=cell.answer or "",
+                label=cell.label if isinstance(cell.label, int) else None,
+                circled=cell.type == CIRCLED,
+                shaded=cell.type == SHADED,
+            )
+        )
     if text_labels:
         problems.append(f"squares labeled with text ({' '.join(dict.fromkeys(text_labels))})")
     if len(squares) != width * height:
@@ -178,9 +183,7 @@ def to_grid(puzzle: CrosswordPuzzle, game: Game = None, title: str | None = None
                     setattr(squares[index], name, True)
 
     date = datetime.date.fromisoformat(puzzle.publicationDate)
-    notes = " ".join(
-        note.get("text", "") for note in (puzzle.notes or []) if isinstance(note, dict)
-    ).strip()
+    notes = " ".join(note.get("text", "") for note in (puzzle.notes or []) if isinstance(note, dict)).strip()
     return Grid(
         width=width,
         height=height,
@@ -229,8 +232,7 @@ def fidelity(puzzle: CrosswordPuzzle, fmt: str, game: Game = None) -> list[str]:
     notes = []
 
     formatted = sum(
-        1 for clue in body.clues
-        if any(re.search(r"<\s*[a-zA-Z]", part.get("formatted", "")) for part in clue.text)
+        1 for clue in body.clues if any(re.search(r"<\s*[a-zA-Z]", part.get("formatted", "")) for part in clue.text)
     )
     if formatted:
         notes.append(f"clue formatting such as italics is dropped ({plural(formatted, 'clue')})")
@@ -242,8 +244,11 @@ def fidelity(puzzle: CrosswordPuzzle, fmt: str, game: Game = None) -> list[str]:
     penciled = any(square.penciled for square in grid.squares)
     if fmt == "puz":
         if shaded:
-            notes.append("1 shaded square is shown as a circle" if shaded == 1
-                         else f"{shaded} shaded squares are shown as circles")
+            notes.append(
+                "1 shaded square is shown as a circle"
+                if shaded == 1
+                else f"{shaded} shaded squares are shown as circles"
+            )
         texts = [grid.title, grid.notes] + [clue.text for clue in grid.across + grid.down]
         converted = sorted({ch for text in texts for ch in text if ch in PUNCTUATION_CHARACTERS})
         if converted:
@@ -282,7 +287,7 @@ def to_ipuz(puzzle: CrosswordPuzzle, game: Game = None, title: str | None = None
     check(grid, "ipuz")
 
     def rows(values):
-        return [values[r * grid.width:(r + 1) * grid.width] for r in range(grid.height)]
+        return [values[r * grid.width : (r + 1) * grid.width] for r in range(grid.height)]
 
     cells = []
     for square in grid.squares:
@@ -326,7 +331,14 @@ def to_ipuz(puzzle: CrosswordPuzzle, game: Game = None, title: str | None = None
 # Across Lite .puz
 
 PUNCTUATION_MAP = {
-    "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "--", "…": "...", "\u00a0": " ",
+    "‘": "'",
+    "’": "'",
+    "“": '"',
+    "”": '"',
+    "–": "-",
+    "—": "--",
+    "…": "...",
+    "\u00a0": " ",
 }
 PUNCTUATION = str.maketrans(PUNCTUATION_MAP)
 PUNCTUATION_CHARACTERS = set(PUNCTUATION_MAP) - {"\u00a0"}
@@ -360,9 +372,11 @@ def numbering(grid: Grid) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]
             continue
         x, y = grid.xy(index)
         starts_across = (x == 0 or grid.squares[index - 1].block) and (
-            x + 1 < grid.width and not grid.squares[index + 1].block)
+            x + 1 < grid.width and not grid.squares[index + 1].block
+        )
         starts_down = (y == 0 or grid.squares[index - grid.width].block) and (
-            y + 1 < grid.height and not grid.squares[index + grid.width].block)
+            y + 1 < grid.height and not grid.squares[index + grid.width].block
+        )
         if starts_across or starts_down:
             number += 1
             if starts_across:
@@ -407,11 +421,12 @@ def to_puz(puzzle: CrosswordPuzzle, game: Game = None, title: str | None = None)
         else:
             rebus += b"\0"
 
-    clues = sorted(
-        [(c.number, 0, c.text) for c in grid.across] + [(c.number, 1, c.text) for c in grid.down]
-    )
-    strings = [latin1(grid.title, "the title", problems), latin1(grid.author, "the byline", problems),
-               latin1(grid.copyright, "the copyright", problems)]
+    clues = sorted([(c.number, 0, c.text) for c in grid.across] + [(c.number, 1, c.text) for c in grid.down])
+    strings = [
+        latin1(grid.title, "the title", problems),
+        latin1(grid.author, "the byline", problems),
+        latin1(grid.copyright, "the copyright", problems),
+    ]
     clue_bytes = [latin1(text, "clues", problems) for _, _, text in clues]
     notes = latin1(grid.notes, "the notes", problems)
     if problems:
@@ -436,8 +451,18 @@ def to_puz(puzzle: CrosswordPuzzle, game: Game = None, title: str | None = None)
     masked_low = bytes(a ^ (c & 0xFF) for a, c in zip(b"ICHE", (c_cib, c_solution, c_fill, c_text)))
     masked_high = bytes(a ^ (c >> 8) for a, c in zip(b"ATED", (c_cib, c_solution, c_fill, c_text)))
 
-    header = (struct.pack("<H", overall) + b"ACROSS&DOWN\0" + struct.pack("<H", c_cib)
-              + masked_low + masked_high + b"1.3\0" + b"\0\0" + b"\0\0" + b"\0" * 12 + cib)
+    header = (
+        struct.pack("<H", overall)
+        + b"ACROSS&DOWN\0"
+        + struct.pack("<H", c_cib)
+        + masked_low
+        + masked_high
+        + b"1.3\0"
+        + b"\0\0"
+        + b"\0\0"
+        + b"\0" * 12
+        + cib
+    )
     body = bytes(solution) + bytes(fill)
     body += b"".join(s + b"\0" for s in strings) + b"".join(c + b"\0" for c in clue_bytes) + notes + b"\0"
 
@@ -446,8 +471,7 @@ def to_puz(puzzle: CrosswordPuzzle, game: Game = None, title: str | None = None)
         table = "".join(f"{n:2d}:{answer};" for answer, n in sorted(rebus_answers.items(), key=lambda a: a[1]))
         extensions += section(b"GRBS", bytes(rebus))
         extensions += section(b"RTBL", latin1(table, "rebus answers", problems))
-    flags = bytes((0x80 if s.circled or s.shaded else 0) | (0x40 if s.revealed else 0)
-                  for s in grid.squares)
+    flags = bytes((0x80 if s.circled or s.shaded else 0) | (0x40 if s.revealed else 0) for s in grid.squares)
     if any(flags):
         extensions += section(b"GEXT", flags)
     if grid.seconds is not None:
@@ -472,18 +496,32 @@ def to_xml(puzzle: CrosswordPuzzle, game: Game = None, title: str | None = None)
     root = ET.Element(tag("rectangular-puzzle"))
     metadata = ET.SubElement(root, tag("metadata"))
     url = f"urn:nytimes:crossword:{grid.puzzle_id}"
-    for name, value in (("title", grid.title), ("created", grid.date.isoformat()),
-                        ("creator", grid.author), ("editor", grid.editor), ("rights", ""),
-                        ("copyright", grid.copyright), ("publisher", "The New York Times"),
-                        ("identifier", url), ("description", grid.notes)):
+    for name, value in (
+        ("title", grid.title),
+        ("created", grid.date.isoformat()),
+        ("creator", grid.author),
+        ("editor", grid.editor),
+        ("rights", ""),
+        ("copyright", grid.copyright),
+        ("publisher", "The New York Times"),
+        ("identifier", url),
+        ("description", grid.notes),
+    ):
         ET.SubElement(metadata, tag(name)).text = value
 
     crossword = ET.SubElement(root, tag("crossword"))
     grid_element = ET.SubElement(crossword, tag("grid"), width=str(grid.width), height=str(grid.height))
-    ET.SubElement(grid_element, tag("grid-look"), {
-        "numbering-scheme": "normal", "grid-line-color": "#000000", "block-color": "#000000",
-        "font-color": "#000000", "number-color": "#000000",
-    })
+    ET.SubElement(
+        grid_element,
+        tag("grid-look"),
+        {
+            "numbering-scheme": "normal",
+            "grid-line-color": "#000000",
+            "block-color": "#000000",
+            "font-color": "#000000",
+            "number-color": "#000000",
+        },
+    )
     for index, square in enumerate(grid.squares):
         x, y = grid.xy(index)
         attributes = {"x": str(x + 1), "y": str(y + 1)}
@@ -510,8 +548,13 @@ def to_xml(puzzle: CrosswordPuzzle, game: Game = None, title: str | None = None)
         for clue in clues:
             xs = sorted({grid.xy(c)[0] + 1 for c in clue.cells})
             ys = sorted({grid.xy(c)[1] + 1 for c in clue.cells})
-            words.append((clue, f"{xs[0]}-{xs[-1]}" if len(xs) > 1 else str(xs[0]),
-                          f"{ys[0]}-{ys[-1]}" if len(ys) > 1 else str(ys[0])))
+            words.append(
+                (
+                    clue,
+                    f"{xs[0]}-{xs[-1]}" if len(xs) > 1 else str(xs[0]),
+                    f"{ys[0]}-{ys[-1]}" if len(ys) > 1 else str(ys[0]),
+                )
+            )
     for word_id, (_, x, y) in enumerate(words, start=1):
         ET.SubElement(crossword, tag("word"), id=str(word_id), x=x, y=y)
     word_id = 1

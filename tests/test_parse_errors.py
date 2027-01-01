@@ -5,6 +5,7 @@ naming the model and fields but never the values, which can be your saved
 games. Every surface is checked with a made-up private marker: the clients,
 the REST API, the MCP server, the CLI and the live check.
 """
+
 import asyncio
 import importlib.util
 import json
@@ -48,8 +49,9 @@ async def test_clients_raise_parse_errors_without_values(api, mock, body):
 
 
 async def test_nested_lists_and_list_responses(api, mock):
-    mock.get(f"{NYT}/svc/connections/v2/2025-06-12.json").respond(json={
-        "id": 1, "status": "OK", "print_date": "2025-06-12", "editor": "x", "categories": MARKER})
+    mock.get(f"{NYT}/svc/connections/v2/2025-06-12.json").respond(
+        json={"id": 1, "status": "OK", "print_date": "2025-06-12", "editor": "x", "categories": MARKER}
+    )
     with pytest.raises(NYTGamesParseError, match=r"ConnectionsPuzzle: categories: list_type") as info:
         await api("connections", "2025-06-12")
     assert MARKER not in str(info.value)
@@ -98,6 +100,7 @@ def test_cli_error_has_no_values(mock, tmp_path, monkeypatch, capsys):
     from typer.testing import CliRunner
 
     from nytgames.cli import app as cli_main
+
     monkeypatch.setenv("NYTG_CONFIG_DIR", str(tmp_path))
     monkeypatch.delenv("NYT_COOKIES", raising=False)
     mock.get(WORDLE).respond(json={"private": MARKER})
@@ -152,6 +155,7 @@ KEY_MARKER_BODY = {"average": {MARKER: []}}
 
 def test_field_paths_hide_keys_from_the_response():
     from nytgames.models import WordleBotSummary
+
     with pytest.raises(NYTGamesParseError) as info:
         parse(WordleBotSummary, KEY_MARKER_BODY)
     assert str(info.value) == "NYT's response didn't match WordleBotSummary: average.*: float_type"
@@ -159,8 +163,14 @@ def test_field_paths_hide_keys_from_the_response():
 
 def test_field_paths_keep_field_names_aliases_and_indexes():
     from nytgames.models import ConnectionsPuzzle
-    body = {"id": 1, "status": "OK", "print_date": "2025-06-12", "editor": "x",
-            "categories": [{"title": "A", "cards": [{"position": "first"}]}]}
+
+    body = {
+        "id": 1,
+        "status": "OK",
+        "print_date": "2025-06-12",
+        "editor": "x",
+        "categories": [{"title": "A", "cards": [{"position": "first"}]}],
+    }
     with pytest.raises(NYTGamesParseError, match=r"categories\.0\.cards\.0\.position: int_parsing"):
         parse(ConnectionsPuzzle, body)
 
@@ -193,6 +203,7 @@ def test_rest_mcp_and_cli_hide_keys_from_the_response(key_marker, monkeypatch, t
     assert result.is_error and MARKER not in result.content[0].text and MARKER not in caplog.text
 
     from nytgames.cli import app as cli_main
+
     monkeypatch.setenv("NYTG_CONFIG_DIR", str(tmp_path))
     monkeypatch.delenv("NYT_COOKIES", raising=False)
     monkeypatch.setattr(sys, "argv", ["nytg", "wordlebot", "2025-06-12"])

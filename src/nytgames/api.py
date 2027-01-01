@@ -16,6 +16,7 @@ override the ``get_client`` dependency::
     app = create_app()
     app.dependency_overrides[get_client] = lambda: NYTGamesClient(cookies=...)
 """
+
 import enum
 from collections.abc import Iterator
 from typing import Any
@@ -32,9 +33,7 @@ try:
     from fastapi.responses import JSONResponse
     from fastapi.responses import Response
 except ImportError as err:  # pragma: no cover
-    raise ImportError(
-        'nytgames.api requires FastAPI. Install it with: pip install "nytimes-games[api]"'
-    ) from err
+    raise ImportError('nytgames.api requires FastAPI. Install it with: pip install "nytimes-games[api]"') from err
 
 
 from nytgames import NYTGamesClient
@@ -231,10 +230,8 @@ def get_trophy_case(game: BadgeGame, client: NYTGamesClient = Depends(get_client
 
 # Bonus Puzzles
 @router.get(
-    "/bonus/week/{date}",
-    response_model=BonusWeek,
-    summary="List a week's Bonus Puzzles",
-    tags=["Bonus Puzzles"])
+    "/bonus/week/{date}", response_model=BonusWeek, summary="List a week's Bonus Puzzles", tags=["Bonus Puzzles"]
+)
 def get_bonus_week(
     client: NYTGamesClient = Depends(get_client),
     date: str = Path(..., examples=["2026-10-07"]),
@@ -258,7 +255,8 @@ def get_bonus_week(
     "/bonus/wordle-in-one/latest",
     response_model=WordleInOneLatest,
     summary="List your saved Wordle in 1 games",
-    tags=["Bonus Puzzles"])
+    tags=["Bonus Puzzles"],
+)
 def list_latest_wordle_in_one(
     client: NYTGamesClient = Depends(get_client),
     puzzle_ids: str = Query(None, examples=["8,7,6"]),
@@ -281,7 +279,8 @@ def list_latest_wordle_in_one(
     "/bonus/connections/latest",
     response_model=ConnectionsLatest,
     summary="List your saved Connections bonus games",
-    tags=["Bonus Puzzles"])
+    tags=["Bonus Puzzles"],
+)
 def list_latest_connections_bonus(
     client: NYTGamesClient = Depends(get_client),
     puzzle_ids: str = Query(None, examples=["8,7,6"]),
@@ -304,7 +303,8 @@ def list_latest_connections_bonus(
     "/bonus/strands/latest",
     response_model=StrandsLatest,
     summary="List your saved Strands bonus games",
-    tags=["Bonus Puzzles"])
+    tags=["Bonus Puzzles"],
+)
 def list_latest_strands_bonus(
     client: NYTGamesClient = Depends(get_client),
     puzzle_ids: str = Query(None, examples=["8,7,6"]),
@@ -327,7 +327,8 @@ def list_latest_strands_bonus(
     "/bonus/wordle-in-one/{slug}",
     response_model=WordleInOnePuzzle,
     summary="Get a Wordle in 1 puzzle",
-    tags=["Bonus Puzzles"])
+    tags=["Bonus Puzzles"],
+)
 def get_wordle_in_one(
     client: NYTGamesClient = Depends(get_client),
     slug: str = Path(..., examples=["2026-10-07-1270"]),
@@ -349,7 +350,8 @@ def get_wordle_in_one(
     "/bonus/connections/{slug}",
     response_model=ConnectionsPuzzle,
     summary="Get a Connections bonus puzzle",
-    tags=["Bonus Puzzles"])
+    tags=["Bonus Puzzles"],
+)
 def get_connections_bonus(
     client: NYTGamesClient = Depends(get_client),
     slug: str = Path(..., examples=["2026-10-07-1270"]),
@@ -368,10 +370,8 @@ def get_connections_bonus(
 
 
 @router.get(
-    "/bonus/strands/{slug}",
-    response_model=StrandsPuzzle,
-    summary="Get a Strands bonus puzzle",
-    tags=["Bonus Puzzles"])
+    "/bonus/strands/{slug}", response_model=StrandsPuzzle, summary="Get a Strands bonus puzzle", tags=["Bonus Puzzles"]
+)
 def get_strands_bonus(
     client: NYTGamesClient = Depends(get_client),
     slug: str = Path(..., examples=["2026-10-07-1270"]),
@@ -394,7 +394,8 @@ def get_strands_bonus(
     "/connections/latest",
     response_model=ConnectionsLatest,
     summary="List latest Connections puzzles",
-    tags=["Connections"])
+    tags=["Connections"],
+)
 def list_latest_connections_puzzles(
     client: NYTGamesClient = Depends(get_client),
     puzzle_ids: str = Query(None, examples=["1,2,3,4,5,6,7"]),
@@ -515,6 +516,7 @@ def get_crossword_oracle(
 
 class ExportFormat(str, enum.Enum):
     """Crossword file formats."""
+
     ipuz = "ipuz"
     puz = "puz"
     xml = "xml"
@@ -525,8 +527,10 @@ class ExportFormat(str, enum.Enum):
     summary="Download a crossword as a .puz, .ipuz or .xml file",
     tags=["Crosswords"],
     response_class=Response,
-    responses={200: {"content": {media: {} for media in formats.MEDIA_TYPES.values()}},
-               422: {"description": "The puzzle can't be saved in this format"}},
+    responses={
+        200: {"content": {media: {} for media in formats.MEDIA_TYPES.values()}},
+        422: {"description": "The puzzle can't be saved in this format"},
+    },
 )
 def download_crossword(
     publish_type: CrosswordPublishType,
@@ -554,8 +558,11 @@ def download_crossword(
     except formats.NYTGamesExportError as err:
         raise HTTPException(status_code=422, detail={"format": err.format, "reasons": err.reasons}) from None
     filename = f"nyt-{publish_type.value}-{puzzle.publicationDate}.{file_format.value}"
-    return Response(content, media_type=formats.MEDIA_TYPES[file_format.value],
-                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    return Response(
+        content,
+        media_type=formats.MEDIA_TYPES[file_format.value],
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 # Crossword - Bonus
@@ -609,7 +616,8 @@ def get_crossword_puzzle_daily(
     "/crosswords/daily/{date}",
     response_model=CrosswordPuzzle,
     summary="Get the Crossword Daily puzzle for a specific date",
-    tags=["Crosswords - Daily"])
+    tags=["Crosswords - Daily"],
+)
 def get_crossword_puzzle(
     client: NYTGamesClient = Depends(get_client),
     date: str = Path(..., examples=["1993-11-21"]),
@@ -632,7 +640,7 @@ def get_crossword_puzzle(
     "/crosswords/midi/today",
     response_model=CrosswordPuzzle,
     summary="Get the Crossword Midi puzzle for today",
-    tags=["Crosswords - Midi"]
+    tags=["Crosswords - Midi"],
 )
 def get_crossword_midi_daily(
     client: NYTGamesClient = Depends(get_client),
@@ -654,7 +662,8 @@ def get_crossword_midi_daily(
     "/crosswords/midi/{date}",
     response_model=CrosswordPuzzle,
     summary="Get the Crossword Midi puzzle for a specific date",
-    tags=["Crosswords - Midi"])
+    tags=["Crosswords - Midi"],
+)
 def get_crossword_midi(
     client: NYTGamesClient = Depends(get_client),
     date: str = Path(..., examples=["2026-10-01"]),
@@ -677,7 +686,7 @@ def get_crossword_midi(
     "/crosswords/mini/today",
     response_model=CrosswordPuzzle,
     summary="Get the Crossword Mini puzzle for today",
-    tags=["Crosswords - Mini"]
+    tags=["Crosswords - Mini"],
 )
 def get_crossword_mini_daily(
     client: NYTGamesClient = Depends(get_client),
@@ -699,7 +708,8 @@ def get_crossword_mini_daily(
     "/crosswords/mini/{date}",
     response_model=CrosswordPuzzle,
     summary="Get the Crossword Mini puzzle for a specific date",
-    tags=["Crosswords - Mini"])
+    tags=["Crosswords - Mini"],
+)
 def get_crossword_mini(
     client: NYTGamesClient = Depends(get_client),
     date: str = Path(..., examples=["2025-06-12"]),
@@ -729,7 +739,7 @@ def list_crossword_puzzles(
     sort_order: Optional[str] = Query(None, examples=["asc"]),
     sort_by: Optional[str] = Query(None, examples=["print_date"]),
     date_start: Optional[str] = Query(None, examples=["2024-07-01"]),
-    date_end: Optional[str] = Query(None, examples=["2024-07-31"])
+    date_end: Optional[str] = Query(None, examples=["2024-07-31"]),
 ) -> CrosswordPuzzlesList:
     """
     **List Crossword Puzzles**
@@ -762,7 +772,8 @@ def list_crossword_puzzles(
     "/letter-boxed/{date}",
     response_model=LetterBoxedPuzzle,
     summary="Get the Letter Boxed puzzle for a specific date",
-    tags=["Letter Boxed"])
+    tags=["Letter Boxed"],
+)
 def get_letter_boxed_puzzle(
     client: NYTGamesClient = Depends(get_client),
     date: str = Path(..., examples=["2026-10-03"]),
@@ -781,11 +792,7 @@ def get_letter_boxed_puzzle(
 
 
 # Player
-@router.get(
-    "/player/stats",
-    response_model=Player,
-    summary="Get the user's stats for every game",
-    tags=["Player"])
+@router.get("/player/stats", response_model=Player, summary="Get the user's stats for every game", tags=["Player"])
 def get_player_stats(
     client: NYTGamesClient = Depends(get_client),
 ) -> Player:
@@ -806,10 +813,8 @@ def get_player_stats(
 
 # Spelling Bee
 @router.get(
-    "/spelling-bee",
-    response_model=SpellingBeeGameData,
-    summary="Get current Spelling Bee data",
-    tags=["Spelling Bee"])
+    "/spelling-bee", response_model=SpellingBeeGameData, summary="Get current Spelling Bee data", tags=["Spelling Bee"]
+)
 def get_spelling_bee(
     client: NYTGamesClient = Depends(get_client),
 ) -> SpellingBeeGameData:
@@ -830,7 +835,8 @@ def get_spelling_bee(
     "/spelling-bee/latest",
     response_model=SpellingBeeLatest,
     summary="List latest Spelling Bee puzzles",
-    tags=["Spelling Bee"])
+    tags=["Spelling Bee"],
+)
 def get_spelling_bee_latest(
     client: NYTGamesClient = Depends(get_client),
     puzzle_ids: str = Query(None, examples=["1,2,3,4,5,6,7"]),
@@ -852,7 +858,8 @@ def get_spelling_bee_latest(
     "/spelling-bee/{date}",
     response_model=SpellingBeeGameDay,
     summary="Get the Spelling Bee puzzle for a specific date",
-    tags=["Spelling Bee"])
+    tags=["Spelling Bee"],
+)
 def get_spelling_bee_puzzle(
     client: NYTGamesClient = Depends(get_client),
     date: str = Path(..., examples=["2026-10-03"]),
@@ -872,9 +879,8 @@ def get_spelling_bee_puzzle(
 
 
 @router.get(
-    "/spelling-bee/{date}/hints",
-    summary="Get the Spelling Bee hints for a specific date",
-    tags=["Spelling Bee"])
+    "/spelling-bee/{date}/hints", summary="Get the Spelling Bee hints for a specific date", tags=["Spelling Bee"]
+)
 def get_spelling_bee_puzzle_hints(
     client: NYTGamesClient = Depends(get_client),
     date: str = Path(..., examples=["2026-10-03"]),
@@ -895,11 +901,7 @@ def get_spelling_bee_puzzle_hints(
 
 
 # Strands
-@router.get(
-    "/strands/latest",
-    response_model=StrandsLatest,
-    summary="List latest Strands puzzles",
-    tags=["Strands"])
+@router.get("/strands/latest", response_model=StrandsLatest, summary="List latest Strands puzzles", tags=["Strands"])
 def list_latest_strands_puzzles(
     client: NYTGamesClient = Depends(get_client),
     puzzle_ids: str = Query(None, examples=["1,2,3,4,5,6,7"]),
@@ -922,7 +924,8 @@ def list_latest_strands_puzzles(
     "/strands/{date}",
     response_model=StrandsPuzzle,
     summary="Get the Strands puzzle for a specific date",
-    tags=["Strands"])
+    tags=["Strands"],
+)
 def get_strands_puzzle(
     client: NYTGamesClient = Depends(get_client),
     date: str = Path(..., examples=["2024-03-04"]),
@@ -941,11 +944,7 @@ def get_strands_puzzle(
 
 
 # Wordle
-@router.get(
-    "/wordle/latest",
-    response_model=WordlePuzzlesList,
-    summary="List latest Wordle puzzles",
-    tags=["Wordle"])
+@router.get("/wordle/latest", response_model=WordlePuzzlesList, summary="List latest Wordle puzzles", tags=["Wordle"])
 def list_latest_wordle_puzzles(
     client: NYTGamesClient = Depends(get_client),
     puzzle_ids: str = Query(None, examples=["1,2,3,4,5,6,7"]),
@@ -964,10 +963,8 @@ def list_latest_wordle_puzzles(
 
 
 @router.get(
-    "/wordle/{date}",
-    response_model=WordlePuzzle,
-    summary="Get the Wordle puzzle for a specific date",
-    tags=["Wordle"])
+    "/wordle/{date}", response_model=WordlePuzzle, summary="Get the Wordle puzzle for a specific date", tags=["Wordle"]
+)
 def get_wordle_puzzle(
     client: NYTGamesClient = Depends(get_client),
     date: str = Path(..., examples=["2021-06-19"]),
@@ -990,7 +987,8 @@ def get_wordle_puzzle(
     "/wordlebot",
     response_model=Optional[WordleBotAnalysis],
     summary="Get your WordleBot analysis of today's Wordle",
-    tags=["WordleBot"])
+    tags=["WordleBot"],
+)
 def get_wordlebot(client: NYTGamesClient = Depends(get_client)) -> Optional[WordleBotAnalysis]:
     """
     **Get your WordleBot analysis**
@@ -1011,7 +1009,8 @@ def get_wordlebot(client: NYTGamesClient = Depends(get_client)) -> Optional[Word
     "/wordlebot/{date}/summary",
     response_model=WordleBotSummary,
     summary="Get WordleBot's summary of a day's Wordle",
-    tags=["WordleBot"])
+    tags=["WordleBot"],
+)
 def get_wordlebot_summary(
     client: NYTGamesClient = Depends(get_client),
     date: str = Path(..., examples=["2026-10-04"]),

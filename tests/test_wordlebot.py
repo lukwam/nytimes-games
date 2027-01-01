@@ -2,6 +2,7 @@
 
 Analyses are made up; the day's summary is a real NYT response from tests/fixtures.
 """
+
 import datetime
 import json
 from unittest import mock as unittest_mock
@@ -22,16 +23,32 @@ from tests.support import NYT
 from tests.support import load
 
 ENTRY = {
-    "response_id": "2", "project_version": "1933", "created_at": "2026-10-04T22:46:51.624Z",
+    "response_id": "2",
+    "project_version": "1933",
+    "created_at": "2026-10-04T22:46:51.624Z",
     "element_label": "wordle-gameplay",
-    "content": {"gameNumber": 1933, "guesses": "adieu-smart-spank-shack", "mode": "hard", "luck": 0.43,
-                "efficiency": 0.93, "luckByRound": [0.06, 0.47, 0.46, 0.75],
-                "efficiencyByRound": [0.6, 0.93, 0.86, 1], "solution": "shack", "solutionsRemaining": 1},
+    "content": {
+        "gameNumber": 1933,
+        "guesses": "adieu-smart-spank-shack",
+        "mode": "hard",
+        "luck": 0.43,
+        "efficiency": 0.93,
+        "luckByRound": [0.06, 0.47, 0.46, 0.75],
+        "efficiencyByRound": [0.6, 0.93, 0.86, 1],
+        "solution": "shack",
+        "solutionsRemaining": 1,
+    },
 }
 SUMMARY = {
-    "average": {"normal": 4.08, "hard": 3.93}, "efficiency": {"normal": 0.84, "hard": 0.91},
-    "luck": {"normal": 0.57, "hard": 0.57}, "steps": {"normal": [1, 2, 3, 4, 5, 6, 7], "hardUsers": 152106,
-                                                      "normalUsers": 441594, "hard": [1, 2, 3, 4, 5, 6, 7]},
+    "average": {"normal": 4.08, "hard": 3.93},
+    "efficiency": {"normal": 0.84, "hard": 0.91},
+    "luck": {"normal": 0.57, "hard": 0.57},
+    "steps": {
+        "normal": [1, 2, 3, 4, 5, 6, 7],
+        "hardUsers": 152106,
+        "normalUsers": 441594,
+        "hard": [1, 2, 3, 4, 5, 6, 7],
+    },
     "percentSolvingInThreeOrFewer": {"normal": 0.31, "hard": 0.11},
     "percentiles": {"hard": {"p5": 0.77, "p25": 0.87, "p75": 0.96, "p95": 1}},
     "guesses": {"normal-simple": ["slate", "prank", "shack"]},
@@ -45,8 +62,12 @@ WORDLE = load("wordle/2025-06-12.json")
 
 
 async def test_wordlebot_returns_the_latest_analysis(logged_in, mock):
-    older = {**ENTRY, "response_id": "1", "created_at": "2026-10-04T22:46:35.341Z",
-             "content": {**ENTRY["content"], "luck": 0.1}}
+    older = {
+        **ENTRY,
+        "response_id": "1",
+        "created_at": "2026-10-04T22:46:35.341Z",
+        "content": {**ENTRY["content"], "luck": 0.1},
+    }
     route = mock.get(WORDLEBOT_URL).respond(json=[older, ENTRY])
     analysis = await logged_in("wordlebot")
     assert analysis.response_id == "2" and analysis.luck == 0.43
@@ -88,6 +109,7 @@ def cli(tmp_path, monkeypatch):
     client.wordle.return_value = WordlePuzzle(id=1, days_since_launch=1933, print_date="2026-10-04", solution="shack")
     client.wordlebot_summary.return_value = WordleBotSummary(**SUMMARY)
     from nytgames.models import WordleBotAnalysis
+
     client.wordlebot.return_value = WordleBotAnalysis(**ENTRY["content"])
     monkeypatch.setattr(State, "client", lambda self: client)
     return client
@@ -129,9 +151,11 @@ def test_summary_with_null_percentiles():
     """Early summaries (2021 to early 2022) have null percentiles for a mode."""
     from nytgames.views import skill_rank
     from nytgames.views import wordlebot_view
+
     summary = WordleBotSummary(**{**SUMMARY, "percentiles": {"normal-ps": None, "hard-ps": None, "hard": None}})
     assert summary.percentiles["hard-ps"] is None
-    data = wordlebot_view(datetime.date(2021, 6, 30), WordlePuzzle(id=10, print_date="2021-06-30", solution="shack"),
-                          summary)
+    data = wordlebot_view(
+        datetime.date(2021, 6, 30), WordlePuzzle(id=10, print_date="2021-06-30", solution="shack"), summary
+    )
     assert data["mode"] == "normal" and data["everyone"]["average_guesses"] == 4.08
     assert skill_rank(0.93, summary.percentiles["hard"]) is None

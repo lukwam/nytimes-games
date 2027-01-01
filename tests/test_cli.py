@@ -2,6 +2,7 @@
 
 The NYT client is replaced with a mock, so these run offline.
 """
+
 import datetime
 import json
 import stat
@@ -33,10 +34,12 @@ from nytgames.models import WordlePuzzlesList
 
 runner = CliRunner()
 
-WORDLE = WordlePuzzle(id=919, days_since_launch=1454, editor="Tracy Bennett",
-                      print_date="2025-06-12", solution="vixen")
+WORDLE = WordlePuzzle(id=919, days_since_launch=1454, editor="Tracy Bennett", print_date="2025-06-12", solution="vixen")
 CONNECTIONS = ConnectionsPuzzle(
-    id=1, status="OK", print_date="2025-06-12", editor="Wyna Liu",
+    id=1,
+    status="OK",
+    print_date="2025-06-12",
+    editor="Wyna Liu",
     categories=[
         {"title": f"GROUP {g}", "cards": [{"content": f"W{g}{i}", "position": g * 4 + i} for i in range(4)]}
         for g in range(4)
@@ -66,14 +69,17 @@ def run(*args):
     return runner.invoke(cli_main.app, list(args))
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("today", "2026-10-04"),
-    ("yesterday", "2026-10-03"),
-    ("tomorrow", "2026-10-05"),
-    ("sunday", "2026-10-04"),
-    ("friday", "2026-10-02"),
-    ("2025-06-12", "2025-06-12"),
-])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("today", "2026-10-04"),
+        ("yesterday", "2026-10-03"),
+        ("tomorrow", "2026-10-05"),
+        ("sunday", "2026-10-04"),
+        ("friday", "2026-10-02"),
+        ("2025-06-12", "2025-06-12"),
+    ],
+)
 def test_parse_date(text, expected):
     assert dates.parse_date(text).isoformat() == expected
 
@@ -140,12 +146,15 @@ def test_bad_date_is_a_usage_error(client):
     assert "Invalid date" in result.output
 
 
-@pytest.mark.parametrize("error,message", [
-    (NYTGamesNotFoundError("404", response=mock.Mock(status_code=404)), "no puzzle"),
-    (NYTGamesAuthenticationError("403", response=mock.Mock(status_code=403)), "nytg auth login"),
-    (NYTGamesRateLimitError("429", response=mock.Mock(status_code=429), retry_after=30), "Try again in 30 seconds"),
-    (NYTGamesNoProfileError("no profile"), "No NYT Games profile yet"),
-])
+@pytest.mark.parametrize(
+    "error,message",
+    [
+        (NYTGamesNotFoundError("404", response=mock.Mock(status_code=404)), "no puzzle"),
+        (NYTGamesAuthenticationError("403", response=mock.Mock(status_code=403)), "nytg auth login"),
+        (NYTGamesRateLimitError("429", response=mock.Mock(status_code=429), retry_after=30), "Try again in 30 seconds"),
+        (NYTGamesNoProfileError("no profile"), "No NYT Games profile yet"),
+    ],
+)
 def test_main_reports_nyt_errors(client, monkeypatch, capsys, error, message):
     client.wordle.side_effect = error
     monkeypatch.setattr(sys, "argv", ["nytg", "wordle", "1900-01-01"])
@@ -172,7 +181,8 @@ def test_auth_login_saves_only_nyt_s(tmp_path, monkeypatch):
 def test_auth_login_rejected_cookies_are_not_saved(tmp_path):
     with mock.patch("nytgames.cli.settings.NYTGamesClient") as client_class:
         client_class.return_value.player_stats.side_effect = NYTGamesAuthenticationError(
-            "403", response=mock.Mock(status_code=403))
+            "403", response=mock.Mock(status_code=403)
+        )
         result = runner.invoke(cli_main.app, ["auth", "login"], input="NYT-S=bad\n")
 
     assert result.exit_code == 1
@@ -220,8 +230,9 @@ def test_archive_saves_skips_and_reports_missing(client, tmp_path):
     (out / "wordle").mkdir(parents=True)
     (out / "wordle" / "2025-06-13.json").write_text("{}")
 
-    result = run("archive", "wordle", "--from", "2025-06-11", "--to", "2025-06-13",
-                 "-o", str(out), "--delay", "0", "-f", "json")
+    result = run(
+        "archive", "wordle", "--from", "2025-06-11", "--to", "2025-06-13", "-o", str(out), "--delay", "0", "-f", "json"
+    )
 
     summary = json.loads(result.stdout)
     assert (summary["saved"], summary["skipped"], summary["missing"]) == (1, 1, ["2025-06-11"])
@@ -231,12 +242,25 @@ def test_archive_saves_skips_and_reports_missing(client, tmp_path):
 
 def test_history_midi_uses_the_archive_and_game_states(client):
     client.archive.return_value = [ArchivePuzzle(id=23834, print_date="2026-10-04", byline="Paolo Pasco")]
-    client.crossword_game.return_value = CrosswordGame(user_id=1, states=[{
-        "game": "crossword_midi", "print_date": "2026-10-04", "puzzle_id": "23834",
-        "timestamp": 0, "user_id": 1,
-        "game_data": {"cells": {}, "firstSolve": 1, "completionFraction": 1, "playTimeSeconds": 227,
-                      "star": "gold"},
-    }])
+    client.crossword_game.return_value = CrosswordGame(
+        user_id=1,
+        states=[
+            {
+                "game": "crossword_midi",
+                "print_date": "2026-10-04",
+                "puzzle_id": "23834",
+                "timestamp": 0,
+                "user_id": 1,
+                "game_data": {
+                    "cells": {},
+                    "firstSolve": 1,
+                    "completionFraction": 1,
+                    "playTimeSeconds": 227,
+                    "star": "gold",
+                },
+            }
+        ],
+    )
 
     result = run("history", "crossword", "midi", "--from", "2026-10-04", "--to", "2026-10-04", "-f", "json")
 
@@ -248,46 +272,103 @@ def test_history_midi_uses_the_archive_and_game_states(client):
 
 def test_history_wordle_uses_the_archive(client):
     client.archive.return_value = [ArchivePuzzle(id=1421, print_date="2026-10-04", solution="shack")]
-    client.wordle_latest.return_value = WordlePuzzlesList(user_id=1, states=[{
-        "game": "wordleV2", "print_date": "2026-10-04", "puzzle_id": "1421", "timestamp": 0, "user_id": 1,
-        "game_data": {"boardState": ["adieu", "shack", "", "", "", ""], "currentRowIndex": 2,
-                      "hardMode": True, "status": "WIN"},
-    }])
+    client.wordle_latest.return_value = WordlePuzzlesList(
+        user_id=1,
+        states=[
+            {
+                "game": "wordleV2",
+                "print_date": "2026-10-04",
+                "puzzle_id": "1421",
+                "timestamp": 0,
+                "user_id": 1,
+                "game_data": {
+                    "boardState": ["adieu", "shack", "", "", "", ""],
+                    "currentRowIndex": 2,
+                    "hardMode": True,
+                    "status": "WIN",
+                },
+            }
+        ],
+    )
 
     rows = json.loads(run("history", "wordle", "--from", "2026-10-04", "-f", "json").stdout)
 
-    assert rows == [{"date": "2026-10-04", "puzzle_id": 1421, "status": "win", "guesses": 2,
-                     "hard_mode": True, "board": ["adieu", "shack"]}]
+    assert rows == [
+        {
+            "date": "2026-10-04",
+            "puzzle_id": 1421,
+            "status": "win",
+            "guesses": 2,
+            "hard_mode": True,
+            "board": ["adieu", "shack"],
+        }
+    ]
     client.wordle.assert_not_called()
 
 
 def test_history_connections_uses_the_archive(client):
-    client.archive.return_value = [ArchivePuzzle(id=1315, print_date="2026-10-04"),
-                                   ArchivePuzzle(id=1314, print_date="2026-10-03"),
-                                   ArchivePuzzle(id=1313, print_date="2026-10-02")]
+    client.archive.return_value = [
+        ArchivePuzzle(id=1315, print_date="2026-10-04"),
+        ArchivePuzzle(id=1314, print_date="2026-10-03"),
+        ArchivePuzzle(id=1313, print_date="2026-10-02"),
+    ]
     state = {"game": "connections", "print_date": "", "timestamp": 0, "user_id": 1}
-    client.connections_latest.return_value = ConnectionsLatest(user_id=1, states=[
-        {**state, "puzzle_id": "1315", "game_data": {"mistakes": 1, "puzzleComplete": True, "puzzleWon": True,
-                                                     "solvedCategories": [{}, {}, {}, {}]}},
-        {**state, "puzzle_id": "1314", "game_data": {"mistakes": 4, "puzzleComplete": True, "puzzleWon": False,
-                                                     "solvedCategories": [{}], "isPlayingArchive": True}},
-    ])
+    client.connections_latest.return_value = ConnectionsLatest(
+        user_id=1,
+        states=[
+            {
+                **state,
+                "puzzle_id": "1315",
+                "game_data": {
+                    "mistakes": 1,
+                    "puzzleComplete": True,
+                    "puzzleWon": True,
+                    "solvedCategories": [{}, {}, {}, {}],
+                },
+            },
+            {
+                **state,
+                "puzzle_id": "1314",
+                "game_data": {
+                    "mistakes": 4,
+                    "puzzleComplete": True,
+                    "puzzleWon": False,
+                    "solvedCategories": [{}],
+                    "isPlayingArchive": True,
+                },
+            },
+        ],
+    )
 
     rows = json.loads(run("history", "connections", "--from", "2026-10-02", "-f", "json").stdout)
 
     assert [(r["puzzle_id"], r["status"], r["mistakes"], r["categories_solved"], r["archive"]) for r in rows] == [
-        (1315, "won", 1, 4, None), (1314, "lost", 4, 1, True), (1313, "not played", None, 0, None)]
+        (1315, "won", 1, 4, None),
+        (1314, "lost", 4, 1, True),
+        (1313, "not played", None, 0, None),
+    ]
     client.archive.assert_called_once_with("connections", "2026-10-02", "2026-10-04")
     client.connections_latest.assert_called_once_with([1315, 1314, 1313])
 
 
 def test_history_strands_uses_the_archive(client):
-    client.archive.return_value = [ArchivePuzzle(id=1135, print_date="2026-10-04"),
-                                   ArchivePuzzle(id=1134, print_date="2026-10-03")]
-    client.strands_latest.return_value = StrandsLatest(user_id=1, states=[{
-        "game": "strands", "print_date": "2026-10-04", "puzzle_id": "1135", "timestamp": 0, "user_id": 1,
-        "game_data": {"isSolved": True, "otherWordsFound": ["CAST", "REEL"], "isPlayingArchive": False},
-    }])
+    client.archive.return_value = [
+        ArchivePuzzle(id=1135, print_date="2026-10-04"),
+        ArchivePuzzle(id=1134, print_date="2026-10-03"),
+    ]
+    client.strands_latest.return_value = StrandsLatest(
+        user_id=1,
+        states=[
+            {
+                "game": "strands",
+                "print_date": "2026-10-04",
+                "puzzle_id": "1135",
+                "timestamp": 0,
+                "user_id": 1,
+                "game_data": {"isSolved": True, "otherWordsFound": ["CAST", "REEL"], "isPlayingArchive": False},
+            }
+        ],
+    )
 
     rows = json.loads(run("history", "strands", "--from", "2026-10-03", "-f", "json").stdout)
 
@@ -317,8 +398,20 @@ def test_request_errors_are_reported(client, monkeypatch, capsys):
 def test_archive_manifest_and_revisions(client, tmp_path):
     out = tmp_path / "archive"
     client.wordle.return_value = WORDLE
-    args = ["archive", "wordle", "--from", "2025-06-12", "--to", "2025-06-12", "-o", str(out), "--delay", "0",
-            "-f", "json"]
+    args = [
+        "archive",
+        "wordle",
+        "--from",
+        "2025-06-12",
+        "--to",
+        "2025-06-12",
+        "-o",
+        str(out),
+        "--delay",
+        "0",
+        "-f",
+        "json",
+    ]
 
     assert json.loads(run(*args).stdout)["saved"] == 1
     manifest = json.loads((out / "wordle" / "manifest.json").read_text())["files"]["2025-06-12.json"]
@@ -343,6 +436,7 @@ ARCHIVE_ARGS = ["archive", "wordle", "--from", "2025-06-12", "--to", "2025-06-12
 def fail_replacing(monkeypatch, name):
     """Make os.replace fail when it would replace the file called `name`."""
     from nytgames import files
+
     real = files.os.replace
 
     def replace(src, dst):
@@ -391,8 +485,11 @@ def test_archive_records_files_missing_from_the_manifest(client, tmp_path):
 
     assert json.loads(run(*ARCHIVE_ARGS, "-o", str(out)).stdout)["skipped"] == 1
     record = json.loads((out / "wordle" / "manifest.json").read_text())["files"]["2025-06-12.json"]
-    assert record == {"date": "2025-06-12", "retrieved_at": None,
-                      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}
+    assert record == {
+        "date": "2025-06-12",
+        "retrieved_at": None,
+        "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    }
     assert not client.wordle.called
 
     assert json.loads(run(*ARCHIVE_ARGS, "-o", str(out), "--overwrite").stdout)["updated"] == ["2025-06-12"]
@@ -440,9 +537,17 @@ def test_history_handles_older_game_shapes(client):
     from nytgames.models import WordlePuzzlesList
 
     client.archive.return_value = [ArchivePuzzle(id=1, print_date="2022-01-01")]
-    client.wordle_latest.return_value = WordlePuzzlesList(user_id=1, states=[{
-        "game": "wordleV2", "puzzle_id": "1", "user_id": 1,
-        "game_data": {"puzzleComplete": True, "rounds": [{"complete": True}]}}])
+    client.wordle_latest.return_value = WordlePuzzlesList(
+        user_id=1,
+        states=[
+            {
+                "game": "wordleV2",
+                "puzzle_id": "1",
+                "user_id": 1,
+                "game_data": {"puzzleComplete": True, "rounds": [{"complete": True}]},
+            }
+        ],
+    )
     rows = json.loads(run("history", "wordle", "--from", "2022-01-01", "--to", "2022-01-01", "-f", "json").stdout)
     assert rows[0]["status"] == "played" and rows[0]["board"] == []
 
@@ -460,8 +565,22 @@ def test_archive_crosswords_keeps_both_puzzles_on_a_date(client, tmp_path):
     client.crossword_by_id.side_effect = lambda puzzle_id: crossword_puzzle(id=puzzle_id)
     out = tmp_path / "archive"
 
-    result = json.loads(run("archive", "crossword-daily", "--from", "2022-12-29", "--to", "2022-12-31",
-                            "-o", str(out), "--delay", "0", "-f", "json").stdout)
+    result = json.loads(
+        run(
+            "archive",
+            "crossword-daily",
+            "--from",
+            "2022-12-29",
+            "--to",
+            "2022-12-31",
+            "-o",
+            str(out),
+            "--delay",
+            "0",
+            "-f",
+            "json",
+        ).stdout
+    )
 
     files = sorted(p.name for p in (out / "crossword-daily").glob("*.json") if p.name != "manifest.json")
     assert files == ["2022-12-30.json", "2022-12-31-20410.json", "2022-12-31-20759.json"]
@@ -477,22 +596,50 @@ def test_archive_future_crosswords_are_fetched_by_date(client, tmp_path):
 
     client.archive.return_value = []
     client.crossword.return_value = crossword_puzzle()
-    result = json.loads(run("archive", "crossword-mini", "--from", "tomorrow", "--to", "tomorrow",
-                            "-o", str(tmp_path), "--delay", "0", "-f", "json").stdout)
+    result = json.loads(
+        run(
+            "archive",
+            "crossword-mini",
+            "--from",
+            "tomorrow",
+            "--to",
+            "tomorrow",
+            "-o",
+            str(tmp_path),
+            "--delay",
+            "0",
+            "-f",
+            "json",
+        ).stdout
+    )
     assert result["saved"] == 1
     client.crossword.assert_called_once_with("mini", "2026-10-05")
     client.archive.assert_not_called()
 
 
 def test_badges(client):
-    client.badges.return_value = TrophyCase(trophies={"strands": {
-        "earned": [{"id": "st4", "badge_type": "milestone", "levels": [25, 50, 75], "progress": 60,
-                    "earned_at": [1759700000, 1759800000], "last_earned_level": 50}],
-        "unearned": [{"id": "st4"}, {"id": "st2", "badge_type": "streak", "levels": [7, 14], "progress": 3}],
-    }})
+    client.badges.return_value = TrophyCase(
+        trophies={
+            "strands": {
+                "earned": [
+                    {
+                        "id": "st4",
+                        "badge_type": "milestone",
+                        "levels": [25, 50, 75],
+                        "progress": 60,
+                        "earned_at": [1759700000, 1759800000],
+                        "last_earned_level": 50,
+                    }
+                ],
+                "unearned": [{"id": "st4"}, {"id": "st2", "badge_type": "streak", "levels": [7, 14], "progress": 3}],
+            }
+        }
+    )
     rows = json.loads(run("badges", "strands", "-f", "json").stdout)
     assert [(r["name"], r["earned"], r["level"], r["next_level"], r["last_earned"]) for r in rows] == [
-        ("Found Theme Words", True, 50, 75, "2025-10-07"), ("7-Day Streak", False, None, 7, None)]
+        ("Found Theme Words", True, 50, 75, "2025-10-07"),
+        ("7-Day Streak", False, None, 7, None),
+    ]
     client.badges.assert_called_once_with(["strands"])
 
     earned = json.loads(run("badges", "--earned", "-f", "json").stdout)

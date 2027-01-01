@@ -2,6 +2,7 @@
 
 Answers are hidden unless --answers is given, in every output format.
 """
+
 import enum
 from pathlib import Path
 from typing import Annotated
@@ -55,8 +56,9 @@ def wordle(date: DateArgument = "today", answers: AnswersOption = False, fmt: Fo
     data = views.wordle_view(state.client().wordle(date_arg(date).isoformat()), answers)
 
     def table(data):
-        yield key_value_table({k: v for k, v in data.items() if k != "solution"},
-                              title=f"[bold]Wordle {data['number']}[/bold]")
+        yield key_value_table(
+            {k: v for k, v in data.items() if k != "solution"}, title=f"[bold]Wordle {data['number']}[/bold]"
+        )
         if "solution" in data:
             yield Text()
             yield tiles(data["solution"])
@@ -75,8 +77,7 @@ def connections_table(data):
     if "categories" in data:
         grid = Table(show_header=False, box=None, padding=(0, 1))
         for color, category in zip(CONNECTIONS_COLORS, data["categories"]):
-            grid.add_row(Text(f" {category['title']} ", style=color),
-                         ", ".join(category["cards"]))
+            grid.add_row(Text(f" {category['title']} ", style=color), ", ".join(category["cards"]))
     else:
         grid = Table(show_header=False, show_lines=True)
         for row in data["board"]:
@@ -92,12 +93,12 @@ def strands(date: DateArgument = "today", answers: AnswersOption = False, fmt: F
 
 def strands_table(data):
     styles = {}
-    word_styles = [f"bold white on {color}" for color in
-                   ("blue", "dark_cyan", "purple4", "dark_green", "deep_pink4", "dark_red")]
+    word_styles = [
+        f"bold white on {color}" for color in ("blue", "dark_cyan", "purple4", "dark_green", "deep_pink4", "dark_red")
+    ]
     for coords in data.get("theme_coords", {}).values():
         # Give each word a color that none of its neighboring letters have.
-        neighbors = {styles.get((r + dr, c + dc)) for r, c in coords
-                     for dr in (-1, 0, 1) for dc in (-1, 0, 1)}
+        neighbors = {styles.get((r + dr, c + dc)) for r, c in coords for dr in (-1, 0, 1) for dc in (-1, 0, 1)}
         style = next((s for s in word_styles if s not in neighbors), word_styles[0])
         styles.update({tuple(c): style for c in coords})
     styles.update({tuple(c): "bold black on yellow" for c in data.get("spangram_coords", [])})
@@ -130,8 +131,10 @@ def bee(
             letters.append(f" {letter.upper()} ", style="bold white on grey35")
         yield Text(f"Spelling Bee {data['date']}", style="bold")
         yield letters
-        yield Text(f"{data['words']} words, {data['points']} points, {data['pangrams']} pangrams"
-                   + (", perfect pangram" if data.get("hints", {}).get("perfect") else ""))
+        yield Text(
+            f"{data['words']} words, {data['points']} points, {data['pangrams']} pangrams"
+            + (", perfect pangram" if data.get("hints", {}).get("perfect") else "")
+        )
         if "hints" in data:
             counts = data["hints"]["counts"]
             grid = Table(header_style="bold", title="Words by first letter and length", title_justify="left")
@@ -143,8 +146,9 @@ def bee(
                 grid.add_row(letter.upper(), *(str(n or "-") for n in row))
             grid.add_row("Σ", *(str(n) for n in counts["totals"]), style="bold")
             yield grid
-            yield Text("Two letter list: " + "  ".join(
-                f"{pair.upper()}-{n}" for pair, n in data["hints"]["pairs"].items()))
+            yield Text(
+                "Two letter list: " + "  ".join(f"{pair.upper()}-{n}" for pair, n in data["hints"]["pairs"].items())
+            )
         if "answers" in data:
             pangrams = set(data["pangram_words"])
             yield Columns(
@@ -183,8 +187,7 @@ def save_crossword(client, puzzle, kind: str, path: Path, progress: bool) -> Non
     """Save a crossword in the format matching the file extension."""
     fmt = path.suffix.lower().lstrip(".")
     if fmt not in formats.FORMATS:
-        raise typer.BadParameter(f"Use a .puz, .ipuz or .xml file name, not {path.name!r}.",
-                                 param_hint="'--save'")
+        raise typer.BadParameter(f"Use a .puz, .ipuz or .xml file name, not {path.name!r}.", param_hint="'--save'")
     game = client.crossword_game(puzzle.id, kind) if progress else None
     try:
         data = formats.export(puzzle, fmt, game, title=views.export_title(puzzle, kind))
@@ -211,8 +214,9 @@ def crossword(
     clues: Annotated[bool, typer.Option(help="Show the clues.")] = True,
     save: Annotated[
         Optional[Path],
-        typer.Option("--save", "-o", help="Save as a crossword file: .puz, .ipuz or .xml (Crossword Compiler).",
-                     dir_okay=False),
+        typer.Option(
+            "--save", "-o", help="Save as a crossword file: .puz, .ipuz or .xml (Crossword Compiler).", dir_okay=False
+        ),
     ] = None,
     progress: Annotated[bool, typer.Option("--progress", help="Include your saved progress in --save.")] = False,
     puzzle_id: Annotated[
@@ -244,8 +248,10 @@ def crossword(
         if data.get("title"):
             heading += f": {data['title']}"
         yield Text(heading, style="bold")
-        yield Text(f"By {', '.join(data['constructors'])}"
-                   + (f" · Edited by {data['editor']}" if data.get("editor") else ""), style="dim")
+        yield Text(
+            f"By {', '.join(data['constructors'])}" + (f" · Edited by {data['editor']}" if data.get("editor") else ""),
+            style="dim",
+        )
         board = Text()
         for r, row in enumerate(data["grid"]):
             for c in range(width):

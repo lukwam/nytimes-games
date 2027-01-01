@@ -3,6 +3,7 @@
 Uses a small made-up puzzle, not NYT content. The .puz output is checked with
 puzpy and the .ipuz output with the ipuz package.
 """
+
 import copy
 import json
 import xml.etree.ElementTree as ET
@@ -36,35 +37,50 @@ PUZZLE = {
     "lastUpdated": "",
     "publicationDate": "2025-06-12",
     "notes": [{"text": "A note about the puzzle."}],
-    "body": [{
-        "board": "",
-        "SVG": {},
-        "dimensions": {"width": 3, "height": 3},
-        "cells": [
-            {"answer": "A", "clues": [0, 2], "label": "1", "type": 1},
-            {"answer": "B", "clues": [0], "type": 2},
-            {"answer": "C", "clues": [0, 3], "label": "2", "type": 1},
-            {"answer": "D", "clues": [2], "type": 1},
-            {},
-            {"answer": "E", "clues": [3], "type": 1},
-            {"answer": "F", "clues": [1, 2], "label": "3", "type": 1},
-            {"answer": "G", "clues": [1], "type": 3},
-            {"answer": "HH", "clues": [1, 3], "moreAnswers": {"valid": ["H"]}, "type": 1},
-        ],
-        "clues": [
-            {"cells": [0, 1, 2], "direction": "Across", "label": "1", "text": [{"plain": "First “row”"}]},
-            {"cells": [6, 7, 8], "direction": "Across", "label": "3", "text": [{"plain": "Last row…"}]},
-            {"cells": [0, 3, 6], "direction": "Down", "label": "1", "text": [{"plain": "Left column"}]},
-            {"cells": [2, 5, 8], "direction": "Down", "label": "2", "text": [{"plain": "Right – column"}]},
-        ],
-        "clueLists": [{"name": "Across", "clues": [0, 1]}, {"name": "Down", "clues": [2, 3]}],
-    }],
+    "body": [
+        {
+            "board": "",
+            "SVG": {},
+            "dimensions": {"width": 3, "height": 3},
+            "cells": [
+                {"answer": "A", "clues": [0, 2], "label": "1", "type": 1},
+                {"answer": "B", "clues": [0], "type": 2},
+                {"answer": "C", "clues": [0, 3], "label": "2", "type": 1},
+                {"answer": "D", "clues": [2], "type": 1},
+                {},
+                {"answer": "E", "clues": [3], "type": 1},
+                {"answer": "F", "clues": [1, 2], "label": "3", "type": 1},
+                {"answer": "G", "clues": [1], "type": 3},
+                {"answer": "HH", "clues": [1, 3], "moreAnswers": {"valid": ["H"]}, "type": 1},
+            ],
+            "clues": [
+                {"cells": [0, 1, 2], "direction": "Across", "label": "1", "text": [{"plain": "First “row”"}]},
+                {"cells": [6, 7, 8], "direction": "Across", "label": "3", "text": [{"plain": "Last row…"}]},
+                {"cells": [0, 3, 6], "direction": "Down", "label": "1", "text": [{"plain": "Left column"}]},
+                {"cells": [2, 5, 8], "direction": "Down", "label": "2", "text": [{"plain": "Right – column"}]},
+            ],
+            "clueLists": [{"name": "Across", "clues": [0, 1]}, {"name": "Down", "clues": [2, 3]}],
+        }
+    ],
 }
-GAME = CrosswordGame(user_id=1, states=[{
-    "game": "crossword_daily", "print_date": "2025-06-12", "puzzle_id": "1", "timestamp": 0, "user_id": 1,
-    "game_data": {"cells": {"0": "A", "1": "B", "2": "X", "8": "HH"}, "playTimeSeconds": 95,
-                  "revealed": [1], "penciled": [2]},
-}])
+GAME = CrosswordGame(
+    user_id=1,
+    states=[
+        {
+            "game": "crossword_daily",
+            "print_date": "2025-06-12",
+            "puzzle_id": "1",
+            "timestamp": 0,
+            "user_id": 1,
+            "game_data": {
+                "cells": {"0": "A", "1": "B", "2": "X", "8": "HH"},
+                "playTimeSeconds": 95,
+                "revealed": [1],
+                "penciled": [2],
+            },
+        }
+    ],
+)
 
 
 def puzzle(**changes) -> CrosswordPuzzle:
@@ -108,9 +124,11 @@ def test_ipuz_is_valid_and_complete():
     document = to_ipuz(puzzle(), GAME)
     ipuz.read(json.dumps(document))
 
-    assert document["puzzle"] == [[1, {"cell": 0, "style": {"shapebg": "circle"}}, 2],
-                                  [0, "#", 0],
-                                  [3, {"cell": 0, "style": {"color": "D3D3D3"}}, 0]]
+    assert document["puzzle"] == [
+        [1, {"cell": 0, "style": {"shapebg": "circle"}}, 2],
+        [0, "#", 0],
+        [3, {"cell": 0, "style": {"color": "D3D3D3"}}, 0],
+    ]
     assert document["solution"] == [["A", "B", "C"], ["D", "#", "E"], ["F", "G", "HH"]]
     assert document["saved"] == [["A", "B", "X"], [0, "#", 0], [0, 0, "HH"]]
     assert document["clues"]["Across"] == [[1, "First “row”"], [3, "Last row…"]]
@@ -136,13 +154,24 @@ def test_xml_is_complete():
     assert [(c.get("word"), c.get("number"), c.text) for c in clues][0] == ("1", "1", "First “row”")
 
 
-@pytest.mark.parametrize("changes,reason", [
-    ({"body.0.cells.0.label": "CW"}, "squares labeled with text (CW)"),
-    ({"body.0.clues.0.label": None}, "clues without numbers"),
-    ({"body.0.clueLists": [{"name": "Across", "clues": [0, 1]}, {"name": "Down", "clues": [2, 3]},
-                           {"name": "Around", "clues": []}]}, "clues in a 'Around' list"),
-    ({"body.0.clues.0.cells": [0, 1, 3]}, "1-Across isn't a straight across entry"),
-])
+@pytest.mark.parametrize(
+    "changes,reason",
+    [
+        ({"body.0.cells.0.label": "CW"}, "squares labeled with text (CW)"),
+        ({"body.0.clues.0.label": None}, "clues without numbers"),
+        (
+            {
+                "body.0.clueLists": [
+                    {"name": "Across", "clues": [0, 1]},
+                    {"name": "Down", "clues": [2, 3]},
+                    {"name": "Around", "clues": []},
+                ]
+            },
+            "clues in a 'Around' list",
+        ),
+        ({"body.0.clues.0.cells": [0, 1, 3]}, "1-Across isn't a straight across entry"),
+    ],
+)
 def test_gimmicks_cant_be_exported(changes, reason):
     p = puzzle(**changes)
     for fmt in ("ipuz", "puz", "xml"):
@@ -174,8 +203,9 @@ def test_cli_save(tmp_path, monkeypatch):
     monkeypatch.setenv("NYTG_CONFIG_DIR", str(tmp_path / "config"))
     runner = CliRunner()
 
-    result = runner.invoke(cli_app.app, ["crossword", "mini", "2025-06-12", "--save", str(tmp_path / "m.puz"),
-                                         "--progress"])
+    result = runner.invoke(
+        cli_app.app, ["crossword", "mini", "2025-06-12", "--save", str(tmp_path / "m.puz"), "--progress"]
+    )
     assert result.exit_code == 0, result.output
     p = puz.read(str(tmp_path / "m.puz"))
     assert p.title == "NYT Mini Crossword, June 12, 2025" and p.fill == "ABX-.---H"
@@ -198,8 +228,7 @@ def test_api_download(monkeypatch):
         assert puz.load(response.content).solution == "ABCD.EFGH"
         assert client.get("/crosswords/mini/2025-06-12/download?format=ipuz").json()["dimensions"]["width"] == 3
 
-    with mock.patch.object(api.NYTGamesClient, "crossword",
-                           return_value=puzzle(**{"body.0.cells.0.label": "CW"})):
+    with mock.patch.object(api.NYTGamesClient, "crossword", return_value=puzzle(**{"body.0.cells.0.label": "CW"})):
         response = TestClient(api.app).get("/crosswords/mini/2025-06-12/download")
         assert response.status_code == 422
         assert "squares labeled with text (CW)" in response.json()["detail"]["reasons"]
@@ -207,8 +236,10 @@ def test_api_download(monkeypatch):
 
 def test_fidelity():
     p = puzzle(**{"body.0.clues.0.text": [{"plain": "In italics", "formatted": "In <i>italics</i>"}]})
-    assert fidelity(p, "ipuz") == ["clue formatting such as italics is dropped (1 clue)",
-                                   "other accepted answers for rebus squares aren't kept"]
+    assert fidelity(p, "ipuz") == [
+        "clue formatting such as italics is dropped (1 clue)",
+        "other accepted answers for rebus squares aren't kept",
+    ]
     puz_notes = fidelity(p, "puz", GAME)
     assert "1 shaded square is shown as a circle" in puz_notes
     assert "typographic punctuation is converted to plain text (– …)" in puz_notes
@@ -220,27 +251,58 @@ def test_fidelity():
 
 def progress(cells=None, **extra) -> CrosswordGame:
     """The made-up saved game, with these cells and other game_data fields."""
-    return CrosswordGame(user_id=1, states=[{
-        "game": "crossword_daily", "print_date": "2025-06-12", "puzzle_id": "1", "timestamp": 0, "user_id": 1,
-        "game_data": {"cells": cells if cells is not None else {}, **extra},
-    }])
+    return CrosswordGame(
+        user_id=1,
+        states=[
+            {
+                "game": "crossword_daily",
+                "print_date": "2025-06-12",
+                "puzzle_id": "1",
+                "timestamp": 0,
+                "user_id": 1,
+                "game_data": {"cells": cells if cells is not None else {}, **extra},
+            }
+        ],
+    )
 
 
-@pytest.mark.parametrize("cells", [
-    {"-1": "X"},           # used to fill the last square
-    {"-100": "X"},         # used to raise IndexError
-    {"nonnumeric": "X"},   # used to raise ValueError
-    {"9": "X"}, {"10000000000000000000000": "X"}, {" 1": "X"}, {"1.0": "X"}, {"١": "X"},
-])
+@pytest.mark.parametrize(
+    "cells",
+    [
+        {"-1": "X"},  # used to fill the last square
+        {"-100": "X"},  # used to raise IndexError
+        {"nonnumeric": "X"},  # used to raise ValueError
+        {"9": "X"},
+        {"10000000000000000000000": "X"},
+        {" 1": "X"},
+        {"1.0": "X"},
+        {"١": "X"},
+    ],
+)
 def test_progress_skips_cells_that_name_no_square(cells):
     """Saved progress can't fill another square or break the export (#67)."""
     grid = to_grid(puzzle(), progress(cells))
     assert [square.fill for square in grid.squares] == [""] * 9
 
 
-@pytest.mark.parametrize("marks", [
-    [-1], [-100], [9], ["-1"], [1.0], [True], [None], [[1]], [{"x": 1}], "1", 1, {"1": True}, None,
-])
+@pytest.mark.parametrize(
+    "marks",
+    [
+        [-1],
+        [-100],
+        [9],
+        ["-1"],
+        [1.0],
+        [True],
+        [None],
+        [[1]],
+        [{"x": 1}],
+        "1",
+        1,
+        {"1": True},
+        None,
+    ],
+)
 def test_progress_skips_marks_that_name_no_square(marks):
     grid = to_grid(puzzle(), progress(revealed=marks, penciled=marks))
     assert not any(square.revealed or square.penciled for square in grid.squares)

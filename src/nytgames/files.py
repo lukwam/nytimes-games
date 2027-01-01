@@ -1,4 +1,5 @@
 """Writing files safely, for crossword exports."""
+
 import os
 import secrets
 import stat
@@ -28,8 +29,9 @@ def write_file(path: Path, data: bytes, overwrite: bool = False, mode: int | Non
     path.parent.mkdir(parents=True, exist_ok=True)
     if not overwrite:
         # O_EXCL fails if the path exists, and doesn't follow symlinks.
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0),
-                     0o666 if mode is None else mode)
+        fd = os.open(
+            path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666 if mode is None else mode
+        )
         try:
             with os.fdopen(fd, "wb") as file:
                 file.write(data)

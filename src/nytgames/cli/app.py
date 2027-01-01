@@ -4,6 +4,7 @@
 error handling. Both are public through ``nytgames.cli.extension``, so other
 tools can build their own command line on top of nytg's.
 """
+
 import re
 import sys
 from typing import Annotated
@@ -81,8 +82,11 @@ def create_app(
         ] = None,
         cookies: Annotated[
             Optional[str],
-            typer.Option("--cookies", help=f"NYT cookies for this command, e.g. NYT-S=... (or set {COOKIES_ENV}).",
-                         show_default=False),
+            typer.Option(
+                "--cookies",
+                help=f"NYT cookies for this command, e.g. NYT-S=... (or set {COOKIES_ENV}).",
+                show_default=False,
+            ),
         ] = None,
         fmt: output.FormatOption = None,
         version: Annotated[
@@ -145,8 +149,9 @@ def run(app: typer.Typer) -> None:
         output.err_console.print(f"[red]NYT is rate limiting requests.[/red]{wait}")
         sys.exit(1)
     except NYTGamesNoProfileError:
-        output.err_console.print("[red]No NYT Games profile yet.[/red] NYT creates one when this account "
-                                 "first plays a game while signed in.")
+        output.err_console.print(
+            "[red]No NYT Games profile yet.[/red] NYT creates one when this account first plays a game while signed in."
+        )
         sys.exit(1)
     except NYTGamesNotFoundError:
         output.err_console.print("[red]Not found.[/red] NYT has no puzzle for that date.")
@@ -160,8 +165,7 @@ def run(app: typer.Typer) -> None:
     except KeyboardInterrupt:
         sys.exit(130)
     except Exception as err:  # noqa: BLE001 - never print a traceback that may contain cookies
-        output.err_console.print(f"[red]Error:[/red] {type(err).__name__}: {escape(redact(str(err)))}",
-                                 highlight=False)
+        output.err_console.print(f"[red]Error:[/red] {type(err).__name__}: {escape(redact(str(err)))}", highlight=False)
         sys.exit(1)
 
 

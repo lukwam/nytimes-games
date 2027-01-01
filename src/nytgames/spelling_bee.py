@@ -1,4 +1,5 @@
 """Spelling Bee hints."""
+
 import collections
 from typing import Any
 from typing import Mapping
@@ -32,9 +33,7 @@ def spelling_bee_hints(puzzle: SpellingBeeGameDay | Mapping[str, Any]) -> dict:
         "letters": letters,
         "pairs": dict(sorted(collections.Counter(answer[:2] for answer in answers).items())),
         "pangrams": len(pangrams),
-        "points": sum(
-            (1 if len(a) == 4 else len(a)) + (7 if a in pangrams else 0) for a in answers
-        ),
+        "points": sum((1 if len(a) == 4 else len(a)) + (7 if a in pangrams else 0) for a in answers),
         "words": len(answers),
     }
     perfect = len([pangram for pangram in pangrams if len(pangram) == len(letters)])
