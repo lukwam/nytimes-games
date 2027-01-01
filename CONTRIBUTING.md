@@ -134,7 +134,7 @@ Set `NYT_COOKIES` to also check the endpoints that need cookies.
 
 ## Pull requests
 
-Tests run on Python 3.10 to 3.14 for every pull request, plus the next
+Tests run on Python 3.11 to 3.15 for every pull request, plus the next
 Python release while it's in pre-release. Keep changes focused,
 and explain in the description what you checked against NYT.
 
