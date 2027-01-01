@@ -209,7 +209,7 @@ def run(name: str, check: Callable[[], str]) -> dict:
     start = time.monotonic()
     try:
         detail, ok = check(), True
-    except Exception as err:  # noqa: BLE001 - every failure is reported
+    except Exception as err:  # every failure is reported
         detail, ok = describe(err), False
         # The stack without exception messages, which could include response data.
         print(f"{name} failed: {detail}", "".join(traceback.format_tb(err.__traceback__)), sep="\n", file=sys.stderr)
