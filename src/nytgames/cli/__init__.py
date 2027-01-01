@@ -9,6 +9,7 @@ To build your own command line on top of nytg, use the public API in
 ``FormatOption`` and ``get_client()``. ``create_app`` and ``run`` can also be
 imported from here.
 """
+
 from typing import Any
 
 _EXTENSION_NAMES = {"create_app", "run"}
@@ -16,8 +17,7 @@ _EXTENSION_NAMES = {"create_app", "run"}
 
 def _missing_extra(err: ImportError) -> SystemExit:
     return SystemExit(
-        f'nytg needs the cli extra ({err.name} is missing). Install it with:\n'
-        '    pip install "nytimes-games[cli]"'
+        f'nytg needs the cli extra ({err.name} is missing). Install it with:\n    pip install "nytimes-games[cli]"'
     )
 
 

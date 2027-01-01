@@ -3,6 +3,7 @@
 The hints cases are ported from nyt-puzzles so both stay in agreement. The
 game page and the dated puzzle are real NYT responses from tests/fixtures.
 """
+
 import json
 
 import pytest
@@ -192,8 +193,7 @@ def test_api_hints_route(mock):
 
 
 def test_api_latest_route_is_not_treated_as_a_date(mock):
-    route = mock.get(f"{NYT}/svc/games/state/spelling_bee/latests").respond(
-        json={"user_id": USER_ID, "states": []})
+    route = mock.get(f"{NYT}/svc/games/state/spelling_bee/latests").respond(json={"user_id": USER_ID, "states": []})
 
     response = TestClient(main.app).get("/spelling-bee/latest")
 

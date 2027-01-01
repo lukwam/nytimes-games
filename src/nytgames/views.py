@@ -3,6 +3,7 @@
 Each view returns JSON-compatible data. Puzzle views hide answers unless
 `answers` is true.
 """
+
 import datetime
 from collections.abc import Callable
 from collections.abc import Iterable
@@ -16,8 +17,12 @@ from nytgames.exceptions import NYTGamesNotFoundError
 STATE_BATCH = 30
 # NYT's crossword list returns at most 100 puzzles per request.
 
-TITLES = {"daily": "New York Times Crossword", "mini": "NYT Mini Crossword",
-          "midi": "NYT Midi Crossword", "bonus": "NYT Bonus Crossword"}
+TITLES = {
+    "daily": "New York Times Crossword",
+    "mini": "NYT Mini Crossword",
+    "midi": "NYT Midi Crossword",
+    "bonus": "NYT Bonus Crossword",
+}
 
 Progress = Callable[[Iterable, int, str], Iterable]
 
@@ -28,7 +33,7 @@ def no_progress(items: Iterable, total: int, description: str) -> Iterable:
 
 def chunks(items: list, size: int) -> Iterator[list]:
     for i in range(0, len(items), size):
-        yield items[i:i + size]
+        yield items[i : i + size]
 
 
 def percent(part: int | None, whole: int | None) -> float | None:
@@ -53,27 +58,36 @@ def date_range(start: datetime.date, end: datetime.date) -> Iterator[datetime.da
 
 
 def wordle_view(puzzle, answers: bool = False) -> dict:
-    data = {"date": puzzle.print_date, "number": puzzle.days_since_launch, "id": puzzle.id,
-            "editor": puzzle.editor}
+    data = {"date": puzzle.print_date, "number": puzzle.days_since_launch, "id": puzzle.id, "editor": puzzle.editor}
     if answers:
         data["solution"] = puzzle.solution
     return data
 
 
 def connections_view(puzzle, answers: bool = False) -> dict:
-    data = {"date": puzzle.print_date, "id": puzzle.id, "editor": puzzle.editor,
-            "board": [[card.text for card in row] for row in puzzle.board()]}
+    data = {
+        "date": puzzle.print_date,
+        "id": puzzle.id,
+        "editor": puzzle.editor,
+        "board": [[card.text for card in row] for row in puzzle.board()],
+    }
     if getattr(puzzle, "title", None):
         data["title"] = puzzle.title
     if answers:
-        data["categories"] = [{"title": category.title, "cards": [card.text for card in category.cards]}
-                              for category in puzzle.categories]
+        data["categories"] = [
+            {"title": category.title, "cards": [card.text for card in category.cards]} for category in puzzle.categories
+        ]
     return data
 
 
 def strands_view(puzzle, answers: bool = False) -> dict:
-    data = {"date": puzzle.printDate, "id": puzzle.id, "clue": puzzle.clue, "editor": puzzle.editor,
-            "board": puzzle.startingBoard}
+    data = {
+        "date": puzzle.printDate,
+        "id": puzzle.id,
+        "clue": puzzle.clue,
+        "editor": puzzle.editor,
+        "board": puzzle.startingBoard,
+    }
     if puzzle.title:
         data["title"] = puzzle.title
     if answers:
@@ -88,10 +102,14 @@ def strands_view(puzzle, answers: bool = False) -> dict:
 
 def wordle_in_one_view(puzzle, answers: bool = False) -> dict:
     """Wordle in 1: each round's starting guess, and its solution with `answers`."""
-    return {"date": puzzle.print_date, "id": puzzle.id, "slug": puzzle.slug, "title": puzzle.title,
-            "editor": puzzle.editor,
-            "rounds": [{"start": r.start, **({"solution": r.solution} if answers else {})}
-                       for r in puzzle.rounds]}
+    return {
+        "date": puzzle.print_date,
+        "id": puzzle.id,
+        "slug": puzzle.slug,
+        "title": puzzle.title,
+        "editor": puzzle.editor,
+        "rounds": [{"start": r.start, **({"solution": r.solution} if answers else {})} for r in puzzle.rounds],
+    }
 
 
 def bonus_puzzle_view(listing, puzzle, answers: bool = False) -> dict:
@@ -104,16 +122,28 @@ def bonus_puzzle_view(listing, puzzle, answers: bool = False) -> dict:
         data = strands_view(puzzle, answers)
     else:
         data = crossword_view(puzzle, listing.variant or "bonus", answers)
-    return {**data, "game": listing.game, "variant": listing.variant,
-            "title": listing.title or data.get("title"), "byline": listing.card_byline, "slug": listing.slug}
+    return {
+        **data,
+        "game": listing.game,
+        "variant": listing.variant,
+        "title": listing.title or data.get("title"),
+        "byline": listing.card_byline,
+        "slug": listing.slug,
+    }
 
 
 def bee_view(puzzle, answers: bool = False, hints: bool = False) -> dict:
     puzzle_hints = spelling_bee_hints(puzzle)
-    data = {"date": puzzle.printDate, "id": puzzle.id, "editor": puzzle.editor,
-            "center_letter": puzzle.centerLetter, "outer_letters": puzzle.outerLetters,
-            "words": puzzle_hints["words"], "points": puzzle_hints["points"],
-            "pangrams": puzzle_hints["pangrams"]}
+    data = {
+        "date": puzzle.printDate,
+        "id": puzzle.id,
+        "editor": puzzle.editor,
+        "center_letter": puzzle.centerLetter,
+        "outer_letters": puzzle.outerLetters,
+        "words": puzzle_hints["words"],
+        "points": puzzle_hints["points"],
+        "pangrams": puzzle_hints["pangrams"],
+    }
     if hints:
         data["hints"] = puzzle_hints
     if answers:
@@ -123,16 +153,20 @@ def bee_view(puzzle, answers: bool = False, hints: bool = False) -> dict:
 
 
 def letter_boxed_view(puzzle, answers: bool = False) -> dict:
-    data = {"date": puzzle.printDate, "id": puzzle.id, "editor": puzzle.editor, "sides": puzzle.sides,
-            "par": puzzle.par}
+    data = {
+        "date": puzzle.printDate,
+        "id": puzzle.id,
+        "editor": puzzle.editor,
+        "sides": puzzle.sides,
+        "par": puzzle.par,
+    }
     if answers:
         data["solution"] = puzzle.ourSolution
         data["dictionary"] = puzzle.dictionary
     return data
 
 
-def crossword_view(puzzle, kind: str, answers: bool = False, clues: bool = True,
-                   entries: bool = False) -> dict:
+def crossword_view(puzzle, kind: str, answers: bool = False, clues: bool = True, entries: bool = False) -> dict:
     """A crossword's grid and clues; `entries` adds each entry's position and crossings."""
     body = puzzle.body[0]
     width = body.dimensions["width"]
@@ -143,8 +177,9 @@ def crossword_view(puzzle, kind: str, answers: bool = False, clues: bool = True,
             return "#"
         return (cell.answer or "") if answers else "."
 
-    grid = ["".join(cell_text(c)[:1] or "." for c in cells[r * width:(r + 1) * width])
-            for r in range(len(cells) // width)]
+    grid = [
+        "".join(cell_text(c)[:1] or "." for c in cells[r * width : (r + 1) * width]) for r in range(len(cells) // width)
+    ]
     data = {
         "date": puzzle.publicationDate,
         "type": kind,
@@ -172,9 +207,14 @@ def crossword_view(puzzle, kind: str, answers: bool = False, clues: bool = True,
     if entries:
         data["entries"] = []
         for entry in puzzle.entries():
-            item = {"id": entry.id, "direction": entry.direction, "clue": entry.clue,
-                    "length": entry.length, "start": list(entry.coordinates[0]),
-                    "crossings": list(entry.crossings)}
+            item = {
+                "id": entry.id,
+                "direction": entry.direction,
+                "clue": entry.clue,
+                "length": entry.length,
+                "start": list(entry.coordinates[0]),
+                "crossings": list(entry.crossings),
+            }
             if entry.references:
                 item["references"] = list(entry.references)
             if answers:
@@ -208,47 +248,85 @@ def summary_rows(stats) -> list[dict[str, Any]]:
     rows = []
     if stats.wordle and stats.wordle.totalStats:
         total, calc = stats.wordle.totalStats, stats.wordle.calculatedStats
-        rows.append({"game": "Wordle", "played": total.gamesPlayed, "won": total.gamesWon,
-                     "current_streak": calc.currentStreak if calc else None,
-                     "max_streak": calc.maxStreak if calc else None})
+        rows.append(
+            {
+                "game": "Wordle",
+                "played": total.gamesPlayed,
+                "won": total.gamesWon,
+                "current_streak": calc.currentStreak if calc else None,
+                "max_streak": calc.maxStreak if calc else None,
+            }
+        )
     if stats.connections:
         s = stats.connections
-        rows.append({"game": "Connections", "played": s.puzzles_completed, "won": s.puzzles_won,
-                     "current_streak": s.current_streak, "max_streak": s.max_streak})
+        rows.append(
+            {
+                "game": "Connections",
+                "played": s.puzzles_completed,
+                "won": s.puzzles_won,
+                "current_streak": s.current_streak,
+                "max_streak": s.max_streak,
+            }
+        )
     if stats.strands:
         s = stats.strands
-        rows.append({"game": "Strands", "played": s.puzzles_started, "won": s.puzzles_completed,
-                     "current_streak": s.current_streak, "max_streak": s.max_streak})
+        rows.append(
+            {
+                "game": "Strands",
+                "played": s.puzzles_started,
+                "won": s.puzzles_completed,
+                "current_streak": s.current_streak,
+                "max_streak": s.max_streak,
+            }
+        )
     if stats.spelling_bee:
         s = stats.spelling_bee
-        rows.append({"game": "Spelling Bee", "played": s.puzzles_started, "won": s.ranks.Queen_Bee,
-                     "current_streak": None, "max_streak": None})
-    for name, s in (("Crossword", stats.crossword_daily), ("Mini", stats.crossword_mini),
-                    ("Midi", stats.crossword_midi)):
+        rows.append(
+            {
+                "game": "Spelling Bee",
+                "played": s.puzzles_started,
+                "won": s.ranks.Queen_Bee,
+                "current_streak": None,
+                "max_streak": None,
+            }
+        )
+    for name, s in (
+        ("Crossword", stats.crossword_daily),
+        ("Mini", stats.crossword_mini),
+        ("Midi", stats.crossword_midi),
+    ):
         if s:
             streak = getattr(s, "dailyStreaks", None) or getattr(s, "streaks", None)
-            rows.append({"game": name, "played": s.puzzlesStarted, "won": s.puzzlesSolved,
-                         "current_streak": streak.current if streak else None,
-                         "max_streak": streak.longest if streak else None})
+            rows.append(
+                {
+                    "game": name,
+                    "played": s.puzzlesStarted,
+                    "won": s.puzzlesSolved,
+                    "current_streak": streak.current if streak else None,
+                    "max_streak": streak.longest if streak else None,
+                }
+            )
     for row in rows:
         row["win_rate"] = percent(row["won"], row["played"])
     return rows
 
 
-def crossword_results(client, kind: str, first: datetime.date, last: datetime.date,
-                      progress: Progress = no_progress) -> list[dict]:
+def crossword_results(
+    client, kind: str, first: datetime.date, last: datetime.date, progress: Progress = no_progress
+) -> list[dict]:
     """Return the user's crossword results for a date range.
 
     The puzzles come from the games archive and their progress from the
     saved game states. The archive has no titles, so title is empty.
     """
-    puzzles = [{"date": puzzle.print_date, "puzzle_id": puzzle.id, "title": "", "author": puzzle.byline or ""}
-               for puzzle in client.archive(f"crossword_{kind}", first.isoformat(), last.isoformat())]
+    puzzles = [
+        {"date": puzzle.print_date, "puzzle_id": puzzle.id, "title": "", "author": puzzle.byline or ""}
+        for puzzle in client.archive(f"crossword_{kind}", first.isoformat(), last.isoformat())
+    ]
 
     games = {}
     ids = [p["puzzle_id"] for p in puzzles]
-    for batch in progress(list(chunks(ids, STATE_BATCH)), len(ids) // STATE_BATCH + 1,
-                          "Fetching solve times"):
+    for batch in progress(list(chunks(ids, STATE_BATCH)), len(ids) // STATE_BATCH + 1, "Fetching solve times"):
         for game in client.crossword_game(batch, kind).states:
             games[int(game.puzzle_id)] = game.game_data
 
@@ -259,19 +337,21 @@ def crossword_results(client, kind: str, first: datetime.date, last: datetime.da
         p["solved"] = bool(g and g.firstSolve)
         p["percent_filled"] = round(100 * (g.completionFraction or 0)) if g else 0
         p["star"] = g.star if g else None
-        rows.append({
-            "date": p["date"],
-            "weekday": datetime.date.fromisoformat(p["date"]).strftime("%A"),
-            "puzzle_id": p["puzzle_id"],
-            "title": p["title"],
-            "author": p["author"],
-            "solved": p["solved"],
-            "percent_filled": p["percent_filled"],
-            "star": p["star"],
-            "seconds": g.playTimeSeconds if g else None,
-            "first_solve_date": g.firstSolveDate if g else None,
-            "used_help": bool(extra.get("firstSolveUsedAid") or extra.get("revealed")) if g else None,
-        })
+        rows.append(
+            {
+                "date": p["date"],
+                "weekday": datetime.date.fromisoformat(p["date"]).strftime("%A"),
+                "puzzle_id": p["puzzle_id"],
+                "title": p["title"],
+                "author": p["author"],
+                "solved": p["solved"],
+                "percent_filled": p["percent_filled"],
+                "star": p["star"],
+                "seconds": g.playTimeSeconds if g else None,
+                "first_solve_date": g.firstSolveDate if g else None,
+                "used_help": bool(extra.get("firstSolveUsedAid") or extra.get("revealed")) if g else None,
+            }
+        )
     return rows
 
 
@@ -285,13 +365,16 @@ def wordle_results(client, first: datetime.date, last: datetime.date) -> list[di
     rows = []
     for puzzle_id, day in ids.items():
         g = states.get(puzzle_id)
-        rows.append({
-            "date": day, "puzzle_id": puzzle_id,
-            "status": wordle_status(g) if g else "not played",
-            "guesses": g.currentRowIndex if g and g.status == "WIN" else None,
-            "hard_mode": g.hardMode if g else None,
-            "board": [w for w in g.boardState if w] if g else [],
-        })
+        rows.append(
+            {
+                "date": day,
+                "puzzle_id": puzzle_id,
+                "status": wordle_status(g) if g else "not played",
+                "guesses": g.currentRowIndex if g and g.status == "WIN" else None,
+                "hard_mode": g.hardMode if g else None,
+                "board": [w for w in g.boardState if w] if g else [],
+            }
+        )
     return rows
 
 
@@ -312,13 +395,16 @@ def connections_results(client, first: datetime.date, last: datetime.date) -> li
     rows = []
     for puzzle_id, day in ids.items():
         g = states.get(puzzle_id)
-        rows.append({
-            "date": day, "puzzle_id": puzzle_id,
-            "status": connections_status(g) if g else "not played",
-            "mistakes": g.mistakes if g else None,
-            "categories_solved": len(g.solvedCategories) if g else 0,
-            "archive": g.isPlayingArchive if g else None,
-        })
+        rows.append(
+            {
+                "date": day,
+                "puzzle_id": puzzle_id,
+                "status": connections_status(g) if g else "not played",
+                "mistakes": g.mistakes if g else None,
+                "categories_solved": len(g.solvedCategories) if g else 0,
+                "archive": g.isPlayingArchive if g else None,
+            }
+        )
     return rows
 
 
@@ -332,12 +418,15 @@ def strands_results(client, first: datetime.date, last: datetime.date) -> list[d
     rows = []
     for puzzle_id, day in ids.items():
         g = states.get(puzzle_id)
-        rows.append({
-            "date": day, "puzzle_id": puzzle_id,
-            "status": ("solved" if g.isSolved else "in progress") if g else "not played",
-            "other_words": len(g.otherWordsFound) if g else 0,
-            "archive": g.isPlayingArchive if g else None,
-        })
+        rows.append(
+            {
+                "date": day,
+                "puzzle_id": puzzle_id,
+                "status": ("solved" if g.isSolved else "in progress") if g else "not played",
+                "other_words": len(g.otherWordsFound) if g else 0,
+                "archive": g.isPlayingArchive if g else None,
+            }
+        )
     return rows
 
 
@@ -362,10 +451,24 @@ def find_bonus_listing(week, kind: str):
 
 
 def bonus_week_view(week) -> dict:
-    return {"drop_date": week.drop_date, "free": bool(week.display_free),
-            "prev_drop": week.prev_drop, "next_drop": week.next_drop,
-            "puzzles": [{"game": p.game, "variant": p.variant, "title": p.title, "subtitle": p.subtitle,
-                         "byline": p.card_byline, "id": p.id, "slug": p.slug} for p in week.puzzles]}
+    return {
+        "drop_date": week.drop_date,
+        "free": bool(week.display_free),
+        "prev_drop": week.prev_drop,
+        "next_drop": week.next_drop,
+        "puzzles": [
+            {
+                "game": p.game,
+                "variant": p.variant,
+                "title": p.title,
+                "subtitle": p.subtitle,
+                "byline": p.card_byline,
+                "id": p.id,
+                "slug": p.slug,
+            }
+            for p in week.puzzles
+        ],
+    }
 
 
 def bonus_results(client, first: datetime.date, last: datetime.date) -> list[dict]:
@@ -377,10 +480,12 @@ def bonus_results(client, first: datetime.date, last: datetime.date) -> list[dic
         return [p.id for _, p in listings if p.game == game]
 
     states: dict[tuple[str, int], Any] = {}
-    fetchers = (("wordle-in-one", client.wordle_in_one_latest),
-                ("connections", lambda batch: client.connections_latest(batch, bonus=True)),
-                ("strands", lambda batch: client.strands_latest(batch, bonus=True)),
-                ("crossword", lambda batch: client.crossword_game(batch, "bonus")))
+    fetchers = (
+        ("wordle-in-one", client.wordle_in_one_latest),
+        ("connections", lambda batch: client.connections_latest(batch, bonus=True)),
+        ("strands", lambda batch: client.strands_latest(batch, bonus=True)),
+        ("crossword", lambda batch: client.crossword_game(batch, "bonus")),
+    )
     for game, fetch in fetchers:
         for batch in chunks(ids(game), STATE_BATCH):
             for state in fetch(batch).states:
@@ -401,13 +506,22 @@ def bonus_results(client, first: datetime.date, last: datetime.date) -> list[dic
         elif g and p.game == "crossword":
             status = "solved" if g.firstSolve else "in progress"
             detail = format_seconds(g.playTimeSeconds) if g.firstSolve and g.playTimeSeconds else ""
-        rows.append({"week": week.drop_date, "game": p.game, "variant": p.variant, "title": p.title,
-                     "puzzle_id": p.id, "slug": p.slug, "status": status, "detail": detail})
+        rows.append(
+            {
+                "week": week.drop_date,
+                "game": p.game,
+                "variant": p.variant,
+                "title": p.title,
+                "puzzle_id": p.id,
+                "slug": p.slug,
+                "status": status,
+                "detail": detail,
+            }
+        )
     return rows
 
 
-def bee_results(client, first: datetime.date, last: datetime.date,
-                progress: Progress = no_progress) -> list[dict]:
+def bee_results(client, first: datetime.date, last: datetime.date, progress: Progress = no_progress) -> list[dict]:
     """Return the user's Spelling Bee results for a date range."""
     days = list(date_range(first, last))
     puzzles = {}
@@ -425,12 +539,17 @@ def bee_results(client, first: datetime.date, last: datetime.date,
     for puzzle_id, puzzle in puzzles.items():
         g = states.get(puzzle_id)
         found = set(g.answers) if g else set()
-        rows.append({
-            "date": puzzle.printDate, "puzzle_id": puzzle_id,
-            "rank": (g.rank or "played") if g else "not played",
-            "words": len(found), "total_words": len(puzzle.answers),
-            "pangrams": len(found & set(puzzle.pangrams)), "total_pangrams": len(puzzle.pangrams),
-        })
+        rows.append(
+            {
+                "date": puzzle.printDate,
+                "puzzle_id": puzzle_id,
+                "rank": (g.rank or "played") if g else "not played",
+                "words": len(found),
+                "total_words": len(puzzle.answers),
+                "pangrams": len(found & set(puzzle.pangrams)),
+                "total_pangrams": len(puzzle.pangrams),
+            }
+        )
     return rows
 
 
@@ -443,8 +562,13 @@ def today_rows(client, day: datetime.date) -> list[dict]:
     states = client.wordle_latest(client.wordle(iso).id).states
     if states:
         g = states[0].game_data
-        rows.append({"game": "Wordle", "status": wordle_status(g),
-                     "detail": f"{g.currentRowIndex}/6" if g.status == "WIN" else ""})
+        rows.append(
+            {
+                "game": "Wordle",
+                "status": wordle_status(g),
+                "detail": f"{g.currentRowIndex}/6" if g.status == "WIN" else "",
+            }
+        )
     else:
         rows.append({"game": "Wordle", "status": "not played", "detail": ""})
 
@@ -456,8 +580,13 @@ def today_rows(client, day: datetime.date) -> list[dict]:
     states = client.spelling_bee_latest(bee.id).states
     if states:
         g = states[0].game_data
-        rows.append({"game": "Spelling Bee", "status": g.rank or "played",
-                     "detail": f"{len(g.answers)}/{len(bee.answers)} words"})
+        rows.append(
+            {
+                "game": "Spelling Bee",
+                "status": g.rank or "played",
+                "detail": f"{len(g.answers)}/{len(bee.answers)} words",
+            }
+        )
     else:
         rows.append({"game": "Spelling Bee", "status": "not played", "detail": ""})
 
@@ -466,18 +595,27 @@ def today_rows(client, day: datetime.date) -> list[dict]:
         if not results:
             continue
         r = results[0]
-        status = ("solved" if r["solved"] else "in progress" if r["percent_filled"] else "not played")
-        detail = " ".join(x for x in (format_seconds(r["seconds"]) if r["seconds"] else "",
-                                      "⭐" if (r["star"] or "").lower() == "gold" else "") if x)
-        rows.append({"game": "Crossword" if kind == "daily" else kind.title(), "status": status,
-                     "detail": detail})
+        status = "solved" if r["solved"] else "in progress" if r["percent_filled"] else "not played"
+        detail = " ".join(
+            x
+            for x in (
+                format_seconds(r["seconds"]) if r["seconds"] else "",
+                "⭐" if (r["star"] or "").lower() == "gold" else "",
+            )
+            if x
+        )
+        rows.append({"game": "Crossword" if kind == "daily" else kind.title(), "status": status, "detail": detail})
     return rows
 
 
 # Badges
 
-BADGE_GAME_NAMES = {"wordleV2": "Wordle", "connections": "Connections", "strands": "Strands",
-                    "spelling_bee": "Spelling Bee"}
+BADGE_GAME_NAMES = {
+    "wordleV2": "Wordle",
+    "connections": "Connections",
+    "strands": "Strands",
+    "spelling_bee": "Spelling Bee",
+}
 
 
 def badge_view(badge) -> dict:
@@ -494,8 +632,9 @@ def badge_view(badge) -> dict:
         "level": badge.level,
         "next_level": badge.next_level,
         "progress": badge.progress,
-        "last_earned": (datetime.datetime.fromtimestamp(earned_at, datetime.timezone.utc).date().isoformat()
-                        if earned_at else None),
+        "last_earned": (
+            datetime.datetime.fromtimestamp(earned_at, datetime.timezone.utc).date().isoformat() if earned_at else None
+        ),
         "description": info.description(level, badge.is_earned, badge.progress) if info else None,
         "image_url": info.image_url(level, badge.is_earned) if info else None,
     }
@@ -503,8 +642,11 @@ def badge_view(badge) -> dict:
 
 def badge_rows(case) -> list[dict]:
     """Return every badge in a trophy case, earned ones first, by game."""
-    return [{"game": BADGE_GAME_NAMES.get(game, game), **badge_view(badge)}
-            for game, trophies in case.trophies.items() for badge in trophies.badges]
+    return [
+        {"game": BADGE_GAME_NAMES.get(game, game), **badge_view(badge)}
+        for game, trophies in case.trophies.items()
+        for badge in trophies.badges
+    ]
 
 
 # WordleBot

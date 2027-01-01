@@ -6,6 +6,7 @@ NYT_COOKIES="NYT-S=...".
     pip install nytimes-games
     NYT_COOKIES="NYT-S=..." python solve_times.py --days 180
 """
+
 import argparse
 import collections
 import datetime
@@ -33,14 +34,15 @@ def main() -> None:
     window = start
     while window <= end:
         window_end = min(window + datetime.timedelta(days=89), end)
-        listing += client.crossword_puzzles("daily", date_start=window.isoformat(),
-                                            date_end=window_end.isoformat()).results
+        listing += client.crossword_puzzles(
+            "daily", date_start=window.isoformat(), date_end=window_end.isoformat()
+        ).results
         window = window_end + datetime.timedelta(days=1)
     solved = [p for p in listing if p.solved]
     ids = [p.puzzle_id for p in solved]
     seconds = {}
     for i in range(0, len(ids), 30):
-        for state in client.crossword_game(ids[i:i + 30], "daily").states:
+        for state in client.crossword_game(ids[i : i + 30], "daily").states:
             seconds[int(state.puzzle_id)] = state.game_data.playTimeSeconds
 
     by_weekday = collections.defaultdict(list)

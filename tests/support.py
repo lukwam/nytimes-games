@@ -4,6 +4,7 @@ The fixtures in tests/fixtures are captures of real NYT responses, saved
 byte for byte; the Spelling Bee page is trimmed to its game data script.
 Saved games, stats and user IDs are made up, in the tests themselves.
 """
+
 import json
 from contextlib import contextmanager
 from pathlib import Path

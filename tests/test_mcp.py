@@ -1,4 +1,5 @@
 """MCP server tests, through an in-process MCP client with made-up data."""
+
 import asyncio
 import json
 from unittest import mock
@@ -37,6 +38,7 @@ def call(name, arguments=None):
     async def run():
         async with Client(mcp_server.server) as client:
             return await client.call_tool(name, arguments or {})
+
     return asyncio.run(run())
 
 
@@ -50,11 +52,28 @@ def test_tools_are_listed_with_descriptions_and_annotations():
     async def run():
         async with Client(mcp_server.server) as client:
             return (await client.list_tools()).tools
+
     tools = {t.name: t for t in asyncio.run(run())}
     assert set(tools) == {
-        "wordle", "connections", "strands", "spelling_bee", "letter_boxed", "crossword", "wordlebot_summary",
-        "puzzle_archive", "stats", "today", "crossword_history", "wordle_history", "spelling_bee_history",
-        "wordlebot", "badges", "bonus_week", "bonus_puzzle", "bonus_history", "export_crossword",
+        "wordle",
+        "connections",
+        "strands",
+        "spelling_bee",
+        "letter_boxed",
+        "crossword",
+        "wordlebot_summary",
+        "puzzle_archive",
+        "stats",
+        "today",
+        "crossword_history",
+        "wordle_history",
+        "spelling_bee_history",
+        "wordlebot",
+        "badges",
+        "bonus_week",
+        "bonus_puzzle",
+        "bonus_history",
+        "export_crossword",
     }
     for name, t in tools.items():
         assert t.description and len(t.description) > 40, name
@@ -74,8 +93,14 @@ def test_answers_are_hidden_unless_asked(nyt):
 def test_crossword_entries(nyt):
     hidden = data(call("crossword", {"type": "mini", "date": "2025-06-12"}))
     assert hidden["grid"] == ["...", ".#.", "..."]
-    assert hidden["entries"][0] == {"id": "1-Across", "direction": "Across", "clue": "First “row”", "length": 3,
-                                    "start": [0, 0], "crossings": ["1-Down", "2-Down"]}
+    assert hidden["entries"][0] == {
+        "id": "1-Across",
+        "direction": "Across",
+        "clue": "First “row”",
+        "length": 3,
+        "start": [0, 0],
+        "crossings": ["1-Down", "2-Down"],
+    }
     shown = data(call("crossword", {"type": "mini", "date": "2025-06-12", "include_answers": True}))
     assert shown["grid"][0] == "ABC" and shown["entries"][1]["answer"] == "FGHH"
     data(call("crossword", {"puzzle_id": 20759}))
@@ -152,8 +177,9 @@ def test_cookie_errors_never_show_values(monkeypatch):
 
 
 def test_badges(nyt):
-    nyt.badges.return_value = TrophyCase(trophies={"wordleV2": {"earned": [{"id": "wr6", "badge_type": "streak",
-                                                                            "levels": [7, 14], "earned_at": [1]}]}})
+    nyt.badges.return_value = TrophyCase(
+        trophies={"wordleV2": {"earned": [{"id": "wr6", "badge_type": "streak", "levels": [7, 14], "earned_at": [1]}]}}
+    )
     rows = data(call("badges", {"game": "wordle"}))
     assert [(r["game"], r["name"], r["next_level"]) for r in rows] == [("Wordle", "7-day Streak", 14)]
     nyt.badges.assert_called_once_with(["wordleV2"])
@@ -163,6 +189,7 @@ def test_bonus_puzzle_hides_answers(nyt):
     from nytgames.models import BonusWeek
     from nytgames.models import WordleInOnePuzzle
     from tests.support import load
+
     nyt.bonus_week.return_value = BonusWeek(**load("bonus/week_2026-10-07.json")["bonus_puzzles_week"])
     nyt.bonus_puzzle.return_value = WordleInOnePuzzle(**load("bonus/wordle_in_one_2026-10-07-8.json"))
     assert data(call("bonus_puzzle", {"game": "wordle-in-one"}))["rounds"][0] == {"start": "corgi"}

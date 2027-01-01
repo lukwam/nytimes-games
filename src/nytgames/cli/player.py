@@ -1,4 +1,5 @@
 """nytg commands about the user: stats, today and history. These need cookies."""
+
 import datetime
 import enum
 from collections.abc import Iterable
@@ -21,9 +22,7 @@ from nytgames.cli.state import date_arg
 from nytgames.cli.state import state
 from nytgames.views import percent
 
-FromOption = Annotated[
-    Optional[str], typer.Option("--from", help='First date, or "first" (default: 30 days ago).')
-]
+FromOption = Annotated[Optional[str], typer.Option("--from", help='First date, or "first" (default: 30 days ago).')]
 ToOption = Annotated[Optional[str], typer.Option("--to", help="Last date (default: today).")]
 
 
@@ -67,36 +66,57 @@ def stats(
         data = views.summary_rows(s)
 
         def table(data):
-            t = Table(title=f"NYT Games stats for user {player.user_id}", title_justify="left",
-                      header_style="bold")
-            for column, justify in (("Game", "left"), ("Played", "right"), ("Won", "right"),
-                                    ("Win %", "right"), ("Streak", "right"), ("Max streak", "right")):
+            t = Table(title=f"NYT Games stats for user {player.user_id}", title_justify="left", header_style="bold")
+            for column, justify in (
+                ("Game", "left"),
+                ("Played", "right"),
+                ("Won", "right"),
+                ("Win %", "right"),
+                ("Streak", "right"),
+                ("Max streak", "right"),
+            ):
                 t.add_column(column, justify=justify)
             for row in data:
-                t.add_row(row["game"], str(row["played"]), str(row["won"]),
-                          "" if row["win_rate"] is None else f"{row['win_rate']:g}",
-                          "" if row["current_streak"] is None else str(row["current_streak"]),
-                          "" if row["max_streak"] is None else str(row["max_streak"]))
+                t.add_row(
+                    row["game"],
+                    str(row["played"]),
+                    str(row["won"]),
+                    "" if row["win_rate"] is None else f"{row['win_rate']:g}",
+                    "" if row["current_streak"] is None else str(row["current_streak"]),
+                    "" if row["max_streak"] is None else str(row["max_streak"]),
+                )
             yield t
 
         return emit(data, fmt, table)
 
     model = {
-        Game.wordle: s.wordle, Game.connections: s.connections, Game.strands: s.strands,
-        Game.bee: s.spelling_bee, Game.crossword: s.crossword_daily,
+        Game.wordle: s.wordle,
+        Game.connections: s.connections,
+        Game.strands: s.strands,
+        Game.bee: s.spelling_bee,
+        Game.crossword: s.crossword_daily,
     }[game]
     if model is None:
         err_console.print(f"No {game.value} stats yet.")
         raise typer.Exit(1)
     data = model.model_dump(mode="json", by_alias=True)
     if game == Game.crossword:
-        data = {"daily": data,
-                "mini": s.crossword_mini.model_dump(mode="json") if s.crossword_mini else None,
-                "midi": s.crossword_midi.model_dump(mode="json") if s.crossword_midi else None}
-    emit(data, fmt, {
-        Game.wordle: wordle_table, Game.connections: connections_table,
-        Game.strands: strands_table, Game.bee: bee_table, Game.crossword: crossword_table,
-    }[game])
+        data = {
+            "daily": data,
+            "mini": s.crossword_mini.model_dump(mode="json") if s.crossword_mini else None,
+            "midi": s.crossword_midi.model_dump(mode="json") if s.crossword_midi else None,
+        }
+    emit(
+        data,
+        fmt,
+        {
+            Game.wordle: wordle_table,
+            Game.connections: connections_table,
+            Game.strands: strands_table,
+            Game.bee: bee_table,
+            Game.crossword: crossword_table,
+        }[game],
+    )
 
 
 def distribution(title: str, counts: dict[str, int], highlight: str | None = None) -> Table:
@@ -113,43 +133,63 @@ def distribution(title: str, counts: dict[str, int], highlight: str | None = Non
 def wordle_table(data):
     total = data.get("totalStats") or {}
     calc = data.get("calculatedStats") or {}
-    yield key_value_table({
-        "Played": total.get("gamesPlayed"), "Won": total.get("gamesWon"),
-        "Win %": percent(total.get("gamesWon"), total.get("gamesPlayed")),
-        "Current streak": calc.get("currentStreak"), "Max streak": calc.get("maxStreak"),
-        "Last won": calc.get("lastWonPrintDate"),
-    }, title="[bold]Wordle[/bold]")
+    yield key_value_table(
+        {
+            "Played": total.get("gamesPlayed"),
+            "Won": total.get("gamesWon"),
+            "Win %": percent(total.get("gamesWon"), total.get("gamesPlayed")),
+            "Current streak": calc.get("currentStreak"),
+            "Max streak": calc.get("maxStreak"),
+            "Last won": calc.get("lastWonPrintDate"),
+        },
+        title="[bold]Wordle[/bold]",
+    )
     guesses = total.get("guesses") or {}
-    yield distribution("Guess distribution", {k: guesses.get(k, 0) for k in ("1", "2", "3", "4", "5", "6", "fail")},
-                       highlight="fail")
+    yield distribution(
+        "Guess distribution", {k: guesses.get(k, 0) for k in ("1", "2", "3", "4", "5", "6", "fail")}, highlight="fail"
+    )
 
 
 def connections_table(data):
-    yield key_value_table({
-        "Completed": data["puzzles_completed"], "Won": data["puzzles_won"],
-        "Win %": percent(data["puzzles_won"], data["puzzles_completed"]),
-        "Current streak": data["current_streak"], "Max streak": data["max_streak"],
-    }, title="[bold]Connections[/bold]")
+    yield key_value_table(
+        {
+            "Completed": data["puzzles_completed"],
+            "Won": data["puzzles_won"],
+            "Win %": percent(data["puzzles_won"], data["puzzles_completed"]),
+            "Current streak": data["current_streak"],
+            "Max streak": data["max_streak"],
+        },
+        title="[bold]Connections[/bold]",
+    )
     yield distribution("Mistakes", {k: data["mistakes"].get(k, 0) for k in sorted(data["mistakes"])})
 
 
 def strands_table(data):
-    yield key_value_table({
-        "Started": data["puzzles_started"], "Completed": data["puzzles_completed"],
-        "Current streak": data["current_streak"], "Max streak": data["max_streak"],
-        "Spangram first": data["spangram_first"], "No hints": data["no_hints"],
-    }, title="[bold]Strands[/bold]")
+    yield key_value_table(
+        {
+            "Started": data["puzzles_started"],
+            "Completed": data["puzzles_completed"],
+            "Current streak": data["current_streak"],
+            "Max streak": data["max_streak"],
+            "Spangram first": data["spangram_first"],
+            "No hints": data["no_hints"],
+        },
+        title="[bold]Strands[/bold]",
+    )
 
 
 def bee_table(data):
     longest = data.get("longest_word") or {}
-    yield key_value_table({
-        "Puzzles started": data["puzzles_started"], "Words found": data["total_words"],
-        "Pangrams": data["total_pangrams"],
-        "Longest word": f"{longest.get('word', '')} ({longest.get('print_date', '')})" if longest else None,
-    }, title="[bold]Spelling Bee[/bold]")
-    order = ["Beginner", "Good Start", "Moving Up", "Good", "Solid", "Nice", "Great", "Amazing",
-             "Genius", "Queen Bee"]
+    yield key_value_table(
+        {
+            "Puzzles started": data["puzzles_started"],
+            "Words found": data["total_words"],
+            "Pangrams": data["total_pangrams"],
+            "Longest word": f"{longest.get('word', '')} ({longest.get('print_date', '')})" if longest else None,
+        },
+        title="[bold]Spelling Bee[/bold]",
+    )
+    order = ["Beginner", "Good Start", "Moving Up", "Good", "Solid", "Nice", "Great", "Amazing", "Genius", "Queen Bee"]
     ranks = data.get("ranks") or {}
     yield distribution("Best rank reached", {r: ranks.get(r, 0) for r in order})
 
@@ -157,31 +197,44 @@ def bee_table(data):
 def crossword_table(data):
     daily = data["daily"]
     streak = daily.get("dailyStreaks") or {}
-    yield key_value_table({
-        "Started": daily["puzzlesStarted"], "Solved": daily["puzzlesSolved"],
-        "Solve rate": f"{100 * daily['solveRate']:.1f}%",
-        "Current streak": streak.get("current"), "Longest streak": streak.get("longest"),
-    }, title="[bold]Daily crossword[/bold]")
+    yield key_value_table(
+        {
+            "Started": daily["puzzlesStarted"],
+            "Solved": daily["puzzlesSolved"],
+            "Solve rate": f"{100 * daily['solveRate']:.1f}%",
+            "Current streak": streak.get("current"),
+            "Longest streak": streak.get("longest"),
+        },
+        title="[bold]Daily crossword[/bold]",
+    )
     t = Table(header_style="bold")
     for column in ("Day", "Solves", "Average", "Best", "Best date", "This week", "Day streak"):
         t.add_column(column, justify="left" if column in ("Day", "Best date") else "right")
     for day, s in daily["dailyStats"].items():
         best = s.get("best") or {}
-        t.add_row(day.title(), str(s["totalSolves"]), format_seconds(s["avgTimeSeconds"]),
-                  format_seconds(best.get("timeSeconds")), best.get("date") or "",
-                  format_seconds(s.get("thisWeeksTime")) if s.get("thisWeeksTime") else "",
-                  str((s.get("verticalStreak") or {}).get("current", "")))
+        t.add_row(
+            day.title(),
+            str(s["totalSolves"]),
+            format_seconds(s["avgTimeSeconds"]),
+            format_seconds(best.get("timeSeconds")),
+            best.get("date") or "",
+            format_seconds(s.get("thisWeeksTime")) if s.get("thisWeeksTime") else "",
+            str((s.get("verticalStreak") or {}).get("current", "")),
+        )
     yield t
     for name in ("mini", "midi"):
         s = data.get(name)
         if s:
             streaks = s.get("streaks") or {}
-            yield key_value_table({
-                "Solved": f"{s['puzzlesSolved']} of {s['puzzlesStarted']}",
-                "Average": format_seconds(s["avgTimeSeconds"]),
-                "Best": f"{format_seconds(s.get('bestTimeSeconds'))} ({s.get('bestDate')})",
-                "Streak": f"{streaks.get('current')} (longest {streaks.get('longest')})",
-            }, title=f"[bold]{name.title()}[/bold]")
+            yield key_value_table(
+                {
+                    "Solved": f"{s['puzzlesSolved']} of {s['puzzlesStarted']}",
+                    "Average": format_seconds(s["avgTimeSeconds"]),
+                    "Best": f"{format_seconds(s.get('bestTimeSeconds'))} ({s.get('bestDate')})",
+                    "Streak": f"{streaks.get('current')} (longest {streaks.get('longest')})",
+                },
+                title=f"[bold]{name.title()}[/bold]",
+            )
 
 
 def today(fmt: FormatOption = None) -> None:
@@ -198,8 +251,15 @@ def today(fmt: FormatOption = None) -> None:
         t.add_column("Detail")
         for row in data:
             status = row["status"].lower()
-            icon = ("[green]✔[/green]" if status in done else "[red]✘[/red]" if status == "fail"
-                    else "[dim]·[/dim]" if status == "not played" else "[yellow]…[/yellow]")
+            icon = (
+                "[green]✔[/green]"
+                if status in done
+                else "[red]✘[/red]"
+                if status == "fail"
+                else "[dim]·[/dim]"
+                if status == "not played"
+                else "[yellow]…[/yellow]"
+            )
             t.add_row(icon, row["game"], row["status"], row["detail"])
         yield t
 
@@ -245,21 +305,29 @@ def history_crossword(
     rows = views.crossword_results(state.client(), kind, first, last, progress)
 
     def table(data):
-        t = Table(title=f"{kind.title()} crosswords {first} to {last}", title_justify="left",
-                  header_style="bold")
+        t = Table(title=f"{kind.title()} crosswords {first} to {last}", title_justify="left", header_style="bold")
         for column in ("Date", "Day", "Author", "Solved", "Time", ""):
             t.add_column(column, justify="right" if column == "Time" else "left")
         for row in data:
-            solved = ("[green]✔[/green]" if row["solved"]
-                      else f"{row['percent_filled']}%" if row["percent_filled"] else "")
-            t.add_row(row["date"], row["weekday"][:3], row["author"], solved,
-                      format_seconds(row["seconds"]) if row["seconds"] else "",
-                      "⭐" if (row["star"] or "").lower() == "gold" else "")
+            solved = (
+                "[green]✔[/green]" if row["solved"] else f"{row['percent_filled']}%" if row["percent_filled"] else ""
+            )
+            t.add_row(
+                row["date"],
+                row["weekday"][:3],
+                row["author"],
+                solved,
+                format_seconds(row["seconds"]) if row["seconds"] else "",
+                "⭐" if (row["star"] or "").lower() == "gold" else "",
+            )
         yield t
         times = [r["seconds"] for r in data if r["solved"] and r["seconds"]]
         if times:
-            yield Text(f"{len(times)} solved, average {format_seconds(sum(times) // len(times))},"
-                       f" fastest {format_seconds(min(times))}", style="dim")
+            yield Text(
+                f"{len(times)} solved, average {format_seconds(sum(times) // len(times))},"
+                f" fastest {format_seconds(min(times))}",
+                style="dim",
+            )
 
     emit(rows, fmt, table)
 
@@ -275,8 +343,9 @@ def history_wordle(start: FromOption = None, end: ToOption = None, fmt: FormatOp
             t.add_column(column)
         for row in data:
             style = {"win": "green", "fail": "red"}.get(row["status"], "dim")
-            t.add_row(row["date"], Text(row["status"], style=style), str(row["guesses"] or ""),
-                      " ".join(row["board"]).upper())
+            t.add_row(
+                row["date"], Text(row["status"], style=style), str(row["guesses"] or ""), " ".join(row["board"]).upper()
+            )
         yield t
 
     emit(rows, fmt, table)
@@ -294,10 +363,13 @@ def history_connections(start: FromOption = None, end: ToOption = None, fmt: For
         for row in data:
             style = {"won": "green", "lost": "red"}.get(row["status"], "dim")
             played = row["status"] != "not played"
-            t.add_row(row["date"], Text(row["status"], style=style),
-                      str(row["mistakes"]) if played and row["mistakes"] is not None else "",
-                      f"{row['categories_solved']}/4" if played else "",
-                      Text("archive", style="dim") if row["archive"] else "")
+            t.add_row(
+                row["date"],
+                Text(row["status"], style=style),
+                str(row["mistakes"]) if played and row["mistakes"] is not None else "",
+                f"{row['categories_solved']}/4" if played else "",
+                Text("archive", style="dim") if row["archive"] else "",
+            )
         yield t
 
     emit(rows, fmt, table)
@@ -314,9 +386,12 @@ def history_strands(start: FromOption = None, end: ToOption = None, fmt: FormatO
             t.add_column(column)
         for row in data:
             style = {"solved": "green"}.get(row["status"], "dim")
-            t.add_row(row["date"], Text(row["status"], style=style),
-                      str(row["other_words"]) if row["status"] != "not played" else "",
-                      Text("archive", style="dim") if row["archive"] else "")
+            t.add_row(
+                row["date"],
+                Text(row["status"], style=style),
+                str(row["other_words"]) if row["status"] != "not played" else "",
+                Text("archive", style="dim") if row["archive"] else "",
+            )
         yield t
 
     emit(rows, fmt, table)
@@ -332,8 +407,12 @@ def history_bee(start: FromOption = None, end: ToOption = None, fmt: FormatOptio
         for column in ("Date", "Rank", "Words", "Pangrams"):
             t.add_column(column)
         for row in data:
-            t.add_row(row["date"], Text(row["rank"], style="bold yellow" if row["rank"] == "Queen Bee" else ""),
-                      f"{row['words']}/{row['total_words']}", f"{row['pangrams']}/{row['total_pangrams']}")
+            t.add_row(
+                row["date"],
+                Text(row["rank"], style="bold yellow" if row["rank"] == "Queen Bee" else ""),
+                f"{row['words']}/{row['total_words']}",
+                f"{row['pangrams']}/{row['total_pangrams']}",
+            )
         yield t
 
     emit(rows, fmt, table)
@@ -375,8 +454,11 @@ def wordlebot(
 
     def table(data):
         everyone, you = data["everyone"], data.get("you")
-        t = Table(title=f"WordleBot: Wordle {data['number']} ({data['date']}), {data['mode']} mode",
-                  title_justify="left", header_style="bold")
+        t = Table(
+            title=f"WordleBot: Wordle {data['number']} ({data['date']}), {data['mode']} mode",
+            title_justify="left",
+            header_style="bold",
+        )
         t.add_column("")
         if you:
             t.add_column("You", justify="right")
@@ -385,10 +467,15 @@ def wordlebot(
         def score(value):
             return "" if value is None else f"{100 * value:.0f}"
 
-        rows = [("Skill", score(you["skill"]) if you else None, score(everyone["skill"])),
-                ("Luck", score(you["luck"]) if you else None, score(everyone["luck"])),
-                ("Guesses", str(len(you["guesses"])) if you else None,
-                 f"{everyone['average_guesses']:.2f}" if everyone["average_guesses"] else "")]
+        rows = [
+            ("Skill", score(you["skill"]) if you else None, score(everyone["skill"])),
+            ("Luck", score(you["luck"]) if you else None, score(everyone["luck"])),
+            (
+                "Guesses",
+                str(len(you["guesses"])) if you else None,
+                f"{everyone['average_guesses']:.2f}" if everyone["average_guesses"] else "",
+            ),
+        ]
         for label, mine_value, all_value in rows:
             t.add_row(label, *([mine_value] if you else []), all_value)
         yield t
@@ -406,13 +493,17 @@ def wordlebot(
             for column in ("Round", "Guess", "Skill", "Luck"):
                 rounds.add_column(column, justify="left" if column == "Guess" else "right")
             for i, guess in enumerate(you["guesses"]):
-                rounds.add_row(str(i + 1), guess.upper(),
-                               score(you["skill_by_round"][i]) if i < len(you["skill_by_round"]) else "",
-                               score(you["luck_by_round"][i]) if i < len(you["luck_by_round"]) else "")
+                rounds.add_row(
+                    str(i + 1),
+                    guess.upper(),
+                    score(you["skill_by_round"][i]) if i < len(you["skill_by_round"]) else "",
+                    score(you["luck_by_round"][i]) if i < len(you["luck_by_round"]) else "",
+                )
             yield rounds
         elif data["date"] == dates.today().isoformat():
-            yield Text("Your own analysis appears after you play and open WordleBot "
-                       "(and needs your cookies).", style="dim")
+            yield Text(
+                "Your own analysis appears after you play and open WordleBot (and needs your cookies).", style="dim"
+            )
         if "bot_paths" in data:
             for strategy, path in data["bot_paths"].items():
                 yield Text.assemble((f"{strategy}: ", "bold"), " → ".join(w.upper() for w in path))
@@ -428,8 +519,12 @@ class BadgeGame(str, enum.Enum):
     bee = "bee"
 
 
-BADGE_GAMES = {BadgeGame.wordle: "wordleV2", BadgeGame.connections: "connections",
-               BadgeGame.strands: "strands", BadgeGame.bee: "spelling_bee"}
+BADGE_GAMES = {
+    BadgeGame.wordle: "wordleV2",
+    BadgeGame.connections: "connections",
+    BadgeGame.strands: "strands",
+    BadgeGame.bee: "spelling_bee",
+}
 
 
 def badges(
@@ -452,10 +547,14 @@ def badges(
         t.add_column("Next", justify="right")
         t.add_column("Earned")
         for row in data:
-            t.add_row("[green]✔[/green]" if row["earned"] else "[dim]·[/dim]", row["game"], row["name"],
-                      "" if row["progress"] is None else str(row["progress"]),
-                      "" if row["next_level"] is None else str(row["next_level"]),
-                      row["last_earned"] or "")
+            t.add_row(
+                "[green]✔[/green]" if row["earned"] else "[dim]·[/dim]",
+                row["game"],
+                row["name"],
+                "" if row["progress"] is None else str(row["progress"]),
+                "" if row["next_level"] is None else str(row["next_level"]),
+                row["last_earned"] or "",
+            )
         yield t
 
     emit(rows, fmt, table)

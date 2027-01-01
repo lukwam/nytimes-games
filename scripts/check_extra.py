@@ -6,6 +6,7 @@ dependencies (tzdata).
 
     python scripts/check_extra.py cli|mcp
 """
+
 import datetime
 import sys
 

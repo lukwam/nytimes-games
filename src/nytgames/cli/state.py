@@ -1,4 +1,5 @@
 """Shared state for nytg commands: the active profile, cookies and client."""
+
 import datetime
 import os
 from dataclasses import dataclass

@@ -1,4 +1,5 @@
 """NYT Games exceptions."""
+
 import httpx
 
 
@@ -13,8 +14,7 @@ class NYTGamesHTTPError(NYTGamesError):
     when there is one.
     """
 
-    def __init__(self, message: str, status_code: int | None = None,
-                 response: httpx.Response | None = None):
+    def __init__(self, message: str, status_code: int | None = None, response: httpx.Response | None = None):
         super().__init__(message)
         self.status_code = status_code
         self.response = response

@@ -10,6 +10,7 @@ they use all 12 letters.
 
 Prints spoilers for that day's puzzle.
 """
+
 import argparse
 import datetime
 
@@ -44,8 +45,10 @@ def main() -> None:
         print(f"  {first} → {second}")
     official = tuple(puzzle.ourSolution)
     if len(official) == 2:
-        print(f"\nNYT's solution {' → '.join(official)} is "
-              f"{'one of them' if official in solutions else 'not in the list'}.")
+        print(
+            f"\nNYT's solution {' → '.join(official)} is "
+            f"{'one of them' if official in solutions else 'not in the list'}."
+        )
 
 
 if __name__ == "__main__":

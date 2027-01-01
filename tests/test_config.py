@@ -1,4 +1,5 @@
 """Config.save: atomic, private writes of the file holding your cookies (#68)."""
+
 import os
 import stat
 import subprocess
@@ -88,6 +89,5 @@ config.set("default", "cookies", "NYT-S=0^synthetic")  # a new config
 config.set("default", "cookies", "NYT-S=0^replaced")  # replacing it
 print(sorted(set(created)), oct(stat.S_IMODE(config.path.stat().st_mode)))
 """
-    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)],
-                            capture_output=True, text=True, check=True)
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], capture_output=True, text=True, check=True)
     assert result.stdout.strip() == "[(True, '0o600')] 0o600"

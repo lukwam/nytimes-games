@@ -1,4 +1,5 @@
 """nytg auth and config commands."""
+
 import json
 from pathlib import Path
 from typing import Annotated
@@ -82,8 +83,7 @@ def status(fmt: FormatOption = None) -> None:
     if cookies:
         try:
             player = state.client().player_stats()
-            data.update(logged_in=True, user_id=player.user_id,
-                        account_created=player.account_creation_date)
+            data.update(logged_in=True, user_id=player.user_id, account_created=player.account_creation_date)
         except NYTGamesAuthenticationError:
             data["error"] = "NYT rejected the cookies; they may have expired"
 
@@ -156,8 +156,7 @@ def profiles_list(fmt: FormatOption = None) -> None:
     active = state.active_profile
     names = sorted(set(state.config.profiles()) | {active})
     data = [
-        {"name": name, "active": name == active, "cookies": bool(state.config.get(name, "cookies"))}
-        for name in names
+        {"name": name, "active": name == active, "cookies": bool(state.config.get(name, "cookies"))} for name in names
     ]
 
     def table(data):

@@ -3,6 +3,7 @@
 Each profile is a section in ``config.ini``. The active profile name is stored
 in ``active_profile`` next to it, like gcloud's named configurations.
 """
+
 import configparser
 import io
 import locale
@@ -104,8 +105,7 @@ class Config:
         text = io.StringIO()
         self.parser.write(text)
         # The encoding open() uses by default, as when the config is read.
-        write_file(self.path, text.getvalue().encode(locale.getpreferredencoding(False)),
-                   overwrite=True, mode=0o600)
+        write_file(self.path, text.getvalue().encode(locale.getpreferredencoding(False)), overwrite=True, mode=0o600)
 
     def _ensure_directory(self) -> None:
         self.directory.mkdir(parents=True, exist_ok=True)

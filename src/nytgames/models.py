@@ -1,4 +1,5 @@
 """NYT Games models."""
+
 import datetime
 import functools
 from enum import Enum
@@ -28,6 +29,7 @@ class NYTModel(BaseModel):
     NYT do not break validation. Validation errors never include the
     response's values, which can be your saved games.
     """
+
     model_config = ConfigDict(extra="allow", hide_input_in_errors=True)
 
 
@@ -50,16 +52,19 @@ def _safe_location(loc: tuple) -> str:
     """A validation error's location, keeping list indexes and the models'
     own field names. Anything else, such as a dictionary key taken from the
     response, becomes `*`."""
-    return ".".join(str(part) if isinstance(part, int) or part in _field_names() else "*"
-                    for part in loc) or "top level"
+    return (
+        ".".join(str(part) if isinstance(part, int) or part in _field_names() else "*" for part in loc) or "top level"
+    )
 
 
 def describe_errors(error: ValidationError, limit: int = 3) -> str:
     """Return where and how validation failed, as field paths and error
     types (such as `solution: missing`), never the values themselves or keys
     taken from the response."""
-    problems = [f"{_safe_location(e['loc'])}: {e['type']}"
-                for e in error.errors(include_url=False, include_input=False, include_context=False)]
+    problems = [
+        f"{_safe_location(e['loc'])}: {e['type']}"
+        for e in error.errors(include_url=False, include_input=False, include_context=False)
+    ]
     more = f" and {len(problems) - limit} more" if len(problems) > limit else ""
     return "; ".join(problems[:limit]) + more
 
@@ -72,20 +77,21 @@ def parse(model: type[Model], data: Any, **fields: Any) -> Model:
     or doesn't fit the model.
     """
     if not isinstance(data, dict):
-        raise NYTGamesParseError(f"NYT's response for {model.__name__} wasn't a JSON object "
-                                 f"(got {type(data).__name__})")
+        raise NYTGamesParseError(
+            f"NYT's response for {model.__name__} wasn't a JSON object (got {type(data).__name__})"
+        )
     try:
         return model.model_validate({**data, **fields})
     except ValidationError as error:
-        raise NYTGamesParseError(f"NYT's response didn't match {model.__name__}: "
-                                 f"{describe_errors(error)}") from None
+        raise NYTGamesParseError(f"NYT's response didn't match {model.__name__}: {describe_errors(error)}") from None
 
 
 def parse_list(model: type[Model], data: Any) -> list[Model]:
     """Return a JSON list from NYT as a list of `model`s (see `parse`)."""
     if not isinstance(data, list):
-        raise NYTGamesParseError(f"NYT's response for a list of {model.__name__} wasn't a JSON list "
-                                 f"(got {type(data).__name__})")
+        raise NYTGamesParseError(
+            f"NYT's response for a list of {model.__name__} wasn't a JSON list (got {type(data).__name__})"
+        )
     return [parse(model, item) for item in data]
 
 
@@ -95,6 +101,7 @@ class ConnectionsPuzzleCard(NYTModel):
     Most cards are words (`content`). Picture puzzles use image cards instead,
     with `image_url` and `image_alt_text`, and a puzzle can mix both.
     """
+
     content: str | None = None
     image_alt_text: str | None = None
     image_url: str | None = None
@@ -108,12 +115,14 @@ class ConnectionsPuzzleCard(NYTModel):
 
 class ConnectionsPuzzleCategory(NYTModel):
     """Connections Puzzle Category."""
+
     title: str
     cards: List[ConnectionsPuzzleCard]
 
 
 class ConnectionsPuzzle(NYTModel):
     """Connections Puzzle."""
+
     id: int
     status: str
     print_date: str
@@ -124,10 +133,11 @@ class ConnectionsPuzzle(NYTModel):
     def board(self) -> List[List[ConnectionsPuzzleCard]]:
         """Return the cards as the starting board, in position order: 4x4, or
         3x3 for the Connections 3x3 bonus puzzle."""
-        cards = sorted((card for category in self.categories for card in category.cards),
-                       key=lambda card: card.position)
+        cards = sorted(
+            (card for category in self.categories for card in category.cards), key=lambda card: card.position
+        )
         width = len(self.categories) or 4
-        return [cards[i:i + width] for i in range(0, len(cards), width)]
+        return [cards[i : i + width] for i in range(0, len(cards), width)]
 
 
 class ConnectionsGameData(NYTModel):
@@ -135,6 +145,7 @@ class ConnectionsGameData(NYTModel):
 
     Older games vary in shape, so every field is optional.
     """
+
     guesses: List[Any] = []
     mistakes: int | None = None
     puzzleComplete: bool | None = None
@@ -145,6 +156,7 @@ class ConnectionsGameData(NYTModel):
 
 class ConnectionsGameState(NYTModel):
     """Connections Game State."""
+
     game: str
     game_data: ConnectionsGameData
     # Often empty on older games; use puzzle_id instead.
@@ -167,6 +179,7 @@ class Badge(NYTModel):
 
     Names, descriptions and artwork come from `info` (see nytgames.badges).
     """
+
     id: str
     badge_type: str | None = None
     games: List[str] = []
@@ -215,6 +228,7 @@ class Badge(NYTModel):
         """The badge's name, description and artwork, or None for badges
         nytgames doesn't know yet."""
         from nytgames.badges import badge_info
+
         return badge_info(self.id)
 
     @property
@@ -236,6 +250,7 @@ TrophyShelf = Annotated[List[Badge], BeforeValidator(badge_list)]
 
 class BadgeGame(str, Enum):
     """Games with badges, by their NYT game name."""
+
     wordle = "wordleV2"
     connections = "connections"
     strands = "strands"
@@ -250,6 +265,7 @@ class TrophyCaseGame(NYTModel):
     `earned_at` and `last_earned_level`. Use `Badge.is_earned` and
     `Badge.level` rather than the list a badge is in.
     """
+
     earned: List[Badge] = []
     unearned: List[Badge] = []
 
@@ -262,12 +278,14 @@ class TrophyCaseGame(NYTModel):
 
 class TrophyCase(NYTModel):
     """Every badge for one or more games, earned or not, keyed by game."""
+
     user_id: int | None = None
     trophies: Dict[str, TrophyCaseGame] = {}
 
 
 class ConnectionsLatest(NYTModel):
     """Connections Game States."""
+
     player: "Player | None" = None
     states: List[ConnectionsGameState]
     user_id: int
@@ -276,6 +294,7 @@ class ConnectionsLatest(NYTModel):
 
 class CrosswordGameData(NYTModel):
     """Crossword Game Data (the user's saved progress)."""
+
     cells: dict
     completionFraction: float | None = None
     firstSolve: int | None = None
@@ -286,6 +305,7 @@ class CrosswordGameData(NYTModel):
 
 class CrosswordGameState(NYTModel):
     """Crossword Game State."""
+
     game: str
     game_data: CrosswordGameData
     print_date: str = ""
@@ -296,6 +316,7 @@ class CrosswordGameState(NYTModel):
 
 class CrosswordGame(NYTModel):
     """Crossword Game States."""
+
     player: "Player | None" = None
     states: List[CrosswordGameState]
     user_id: int
@@ -311,6 +332,7 @@ def number_or_text(value: Any) -> Any:
 
 class CrosswordPuzzleCell(NYTModel):
     """Crossword Puzzle Cell."""
+
     answer: str | None = None
     clues: List[int] | None = None
     # Usually the clue number. Some special puzzles label squares with text,
@@ -323,6 +345,7 @@ class CrosswordPuzzleCell(NYTModel):
 
 class CrosswordPuzzleClue(NYTModel):
     """Crossword Puzzle Clue."""
+
     cells: List[int]
     direction: str
     # Special clues, such as an "Around" clue, can have no label.
@@ -334,12 +357,14 @@ class CrosswordPuzzleClue(NYTModel):
 
 class CrosswordPuzzleClueList(NYTModel):
     """Crossword Puzzle Clue List."""
+
     clues: List[int]
     name: str
 
 
 class CrosswordPuzzleBody(NYTModel):
     """Crossword Puzzle Body."""
+
     board: str
     cells: List[CrosswordPuzzleCell]
     clues: List[CrosswordPuzzleClue]
@@ -350,6 +375,7 @@ class CrosswordPuzzleBody(NYTModel):
 
 class CrosswordPuzzle(NYTModel):
     """Crossword Puzzle (v6 format used by Daily, Mini, Midi and Bonus)."""
+
     id: int
     body: List[CrosswordPuzzleBody]
     constructors: List[str]
@@ -366,17 +392,20 @@ class CrosswordPuzzle(NYTModel):
     def squares(self) -> list:
         """Return every square (a ``nytgames.structure.Square``), in reading order."""
         from nytgames.structure import squares
+
         return squares(self)
 
     def entries(self) -> list:
         """Return every entry (a ``nytgames.structure.Entry``) with its answer,
         squares, crossings and referenced clues, in clue list order."""
         from nytgames.structure import entries
+
         return entries(self)
 
 
 class CrosswordOraclePuzzle(NYTModel):
     """Crossword Oracle Puzzle."""
+
     print_date: str
     published: str
     puzzle_id: int
@@ -385,12 +414,14 @@ class CrosswordOraclePuzzle(NYTModel):
 
 class CrosswordOracleResults(NYTModel):
     """Crossword Oracle Results."""
+
     current: CrosswordOraclePuzzle
     next: CrosswordOraclePuzzle
 
 
 class CrosswordOracle(NYTModel):
     """Crossword Oracle (current and next puzzle)."""
+
     results: CrosswordOracleResults
     status: str
 
@@ -398,6 +429,7 @@ class CrosswordOracle(NYTModel):
 # pylint: disable=invalid-name
 class CrosswordPublishType(str, Enum):
     """Crossword Publish Type."""
+
     daily = "daily"
     bonus = "bonus"
     midi = "midi"
@@ -411,6 +443,7 @@ class CrosswordPuzzleListItem(NYTModel):
     no title, version or format type, so those are None; they're kept for
     callers of NYT's old crossword list.
     """
+
     author: str | None = None
     editor: str | None = None
     format_type: str | None = None
@@ -426,12 +459,14 @@ class CrosswordPuzzleListItem(NYTModel):
 
 class CrosswordPuzzlesList(NYTModel):
     """Crossword Puzzle List."""
+
     results: Annotated[List[CrosswordPuzzleListItem], BeforeValidator(lambda v: v or [])] = []
     status: str = "OK"
 
 
 class ArchiveGame(str, Enum):
     """Games available from the games archive (``NYTGamesClient.archive``)."""
+
     connections = "connections"
     crossword_bonus = "crossword_bonus"
     crossword_daily = "crossword_daily"
@@ -448,6 +483,7 @@ class ArchivePuzzle(NYTModel):
     ``constructor`` and ``word_count``, and Wordle includes ``solution`` and
     ``days_since_launch``. They are kept as extra fields.
     """
+
     id: int
     print_date: str
     editor: str | None = None
@@ -456,6 +492,7 @@ class ArchivePuzzle(NYTModel):
 
 class LetterBoxedPuzzle(NYTModel):
     """Letter Boxed Puzzle."""
+
     id: int
     dictionary: List[str]
     editor: str | None = None
@@ -467,6 +504,7 @@ class LetterBoxedPuzzle(NYTModel):
 
 class SpellingBeeGameDay(NYTModel):
     """Spelling Bee Game Day."""
+
     id: int
     answers: List[str]
     centerLetter: str
@@ -486,6 +524,7 @@ class SpellingBeePuzzle(NYTModel):
     Note that `answers` does not include the pangrams. Use to_game_day() to get
     the same shape as the game page, with the full word list.
     """
+
     id: int
     answers: List[str]
     center_letter: str
@@ -518,6 +557,7 @@ class SpellingBeePuzzle(NYTModel):
 
 class SpellingBeeGamePastPuzzles(NYTModel):
     """Spelling Bee Game Past Puzzles."""
+
     today: SpellingBeeGameDay
     yesterday: SpellingBeeGameDay
     lastWeek: List[SpellingBeeGameDay]
@@ -526,6 +566,7 @@ class SpellingBeeGamePastPuzzles(NYTModel):
 
 class SpellingBeeGameData(NYTModel):
     """Spelling Bee Game Data."""
+
     today: SpellingBeeGameDay
     yesterday: SpellingBeeGameDay
     pastPuzzles: SpellingBeeGamePastPuzzles
@@ -533,6 +574,7 @@ class SpellingBeeGameData(NYTModel):
 
 class SpellingBeeLongestWord(NYTModel):
     """Spelling Bee Longest Word"""
+
     word: str
     center_letter: str
     print_date: str
@@ -540,6 +582,7 @@ class SpellingBeeLongestWord(NYTModel):
 
 class SpellingBeeRanks(NYTModel):
     """Spelling Bee Ranks (number of puzzles finished at each rank)."""
+
     Amazing: int = 0
     Beginner: int = 0
     Genius: int = 0
@@ -560,6 +603,7 @@ class SpellingBeeRanks(NYTModel):
 
 class SpellingBeeStats(NYTModel):
     """Spelling Bee Stats."""
+
     puzzles_started: int
     total_words: int
     total_pangrams: int
@@ -569,6 +613,7 @@ class SpellingBeeStats(NYTModel):
 
 class WordleGuesses(NYTModel):
     """Wordle wins by number of guesses."""
+
     one: int = Field(0, alias="1")
     two: int = Field(0, alias="2")
     three: int = Field(0, alias="3")
@@ -580,6 +625,7 @@ class WordleGuesses(NYTModel):
 
 class WordleLegacyStats(NYTModel):
     """Wordle Legacy Stats (daily games, including pre-NYT account history)."""
+
     currentStreak: int
     gamesPlayed: int
     gamesWon: int
@@ -591,6 +637,7 @@ class WordleLegacyStats(NYTModel):
 
 class WordleCalculatedStats(NYTModel):
     """Wordle Calculated Stats (current streaks by print date)."""
+
     currentStreak: int
     hasPlayed: bool | None = None
     lastCompletedPrintDate: str | None = None
@@ -600,6 +647,7 @@ class WordleCalculatedStats(NYTModel):
 
 class WordleTotalStats(NYTModel):
     """Wordle Total Stats (all games, including the archive)."""
+
     gamesPlayed: int
     gamesWon: int
     guesses: WordleGuesses
@@ -614,6 +662,7 @@ class WordleStats(NYTModel):
     example the legacy and calculated current streaks), so they are kept
     separate rather than merged.
     """
+
     calculatedStats: WordleCalculatedStats | None = None
     legacyStats: WordleLegacyStats | None = None
     totalStats: WordleTotalStats | None = None
@@ -621,6 +670,7 @@ class WordleStats(NYTModel):
 
 class ConnectionsStats(NYTModel):
     """Connections Stats."""
+
     current_streak: int
     last_played_print_date: str | None = None
     max_streak: int
@@ -632,6 +682,7 @@ class ConnectionsStats(NYTModel):
 
 class StrandsStats(NYTModel):
     """Strands Stats."""
+
     current_streak: int
     last_played_print_date: str | None = None
     max_streak: int
@@ -643,6 +694,7 @@ class StrandsStats(NYTModel):
 
 class CrosswordStreak(NYTModel):
     """Crossword Streak."""
+
     current: int
     longest: int
     startDate: str | None = None
@@ -650,12 +702,14 @@ class CrosswordStreak(NYTModel):
 
 class CrosswordBestTime(NYTModel):
     """Crossword Best Time."""
+
     date: str | None = None
     timeSeconds: int
 
 
 class CrosswordDayStats(NYTModel):
     """Crossword Daily Stats for one day of the week."""
+
     avgTimeSeconds: int
     best: CrosswordBestTime | None = None
     latestDate: str | None = None
@@ -669,6 +723,7 @@ class CrosswordDayStats(NYTModel):
 
 class CrosswordDailyStats(NYTModel):
     """Crossword Daily Stats."""
+
     # Keyed by lowercase day of the week ("monday" to "sunday").
     dailyStats: Dict[str, CrosswordDayStats]
     dailyStreaks: CrosswordStreak | None = None
@@ -679,6 +734,7 @@ class CrosswordDailyStats(NYTModel):
 
 class CrosswordMiniStats(NYTModel):
     """Crossword Mini and Midi Stats."""
+
     avgTimeSeconds: int
     bestDate: str | None = None
     bestTimeSeconds: int | None = None
@@ -690,6 +746,7 @@ class CrosswordMiniStats(NYTModel):
 
 class PlayerStats(NYTModel):
     """Player Stats for every game the user has played."""
+
     connections: ConnectionsStats | None = None
     crossword_daily: CrosswordDailyStats | None = None
     crossword_midi: CrosswordMiniStats | None = None
@@ -701,6 +758,7 @@ class PlayerStats(NYTModel):
 
 class Player(NYTModel):
     """Player."""
+
     account_creation_date: str | None = None
     last_updated: int | None = None
     stats: PlayerStats = PlayerStats()
@@ -721,6 +779,7 @@ class SpellingBeeLatestStateGameData(NYTModel):
 
     Older games have no `rank`.
     """
+
     answers: List[str] = []
     isRevealed: bool | None = None
     isPlayingArchive: bool | None = None
@@ -729,6 +788,7 @@ class SpellingBeeLatestStateGameData(NYTModel):
 
 class SpellingBeeLatestState(NYTModel):
     """Spelling Bee Latest State."""
+
     game_data: SpellingBeeLatestStateGameData
     game: str
     # Often empty on older games; use puzzle_id instead.
@@ -742,6 +802,7 @@ class SpellingBeeLatestState(NYTModel):
 
 class SpellingBeeLatest(NYTModel):
     """Spelling Bee Latest."""
+
     user_id: int
     states: List[SpellingBeeLatestState]
     player: Player | None = None
@@ -750,6 +811,7 @@ class SpellingBeeLatest(NYTModel):
 
 class StrandsPuzzle(NYTModel):
     """Strands Puzzle."""
+
     id: int
     clue: str
     constructors: str | None = None
@@ -770,6 +832,7 @@ class StrandsPuzzle(NYTModel):
         """Return the theme words and spangram (``nytgames.structure.StrandsWord``)
         with their paths through the board."""
         from nytgames.structure import strands_words
+
         return strands_words(self)
 
 
@@ -778,6 +841,7 @@ class StrandsGameData(NYTModel):
 
     Older games vary in shape, so every field is optional.
     """
+
     history: List[Any] = []
     isSolved: bool | None = None
     otherWordsFound: List[str] = []
@@ -786,6 +850,7 @@ class StrandsGameData(NYTModel):
 
 class StrandsGameState(NYTModel):
     """Strands Game State."""
+
     game: str
     game_data: StrandsGameData
     # Often empty on older games; use puzzle_id instead.
@@ -799,6 +864,7 @@ class StrandsGameState(NYTModel):
 
 class StrandsLatest(NYTModel):
     """Strands Game States."""
+
     player: Player | None = None
     states: List[StrandsGameState]
     user_id: int
@@ -807,6 +873,7 @@ class StrandsLatest(NYTModel):
 
 class WordlePuzzle(NYTModel):
     """Wordle Puzzle."""
+
     id: int
     days_since_launch: int | None = None
     editor: str | None = None
@@ -816,6 +883,7 @@ class WordlePuzzle(NYTModel):
 
 class WordleRound(NYTModel):
     """One round of a Wordle game in the rounds-based format."""
+
     complete: bool | None = None
     timeMs: int | None = None
 
@@ -827,6 +895,7 @@ class WordleGameData(NYTModel):
     games use a different, rounds-based format with `rounds`,
     `currentRoundIndex` and `puzzleComplete` instead (and no guesses).
     """
+
     boardState: List[str] = []
     currentRowIndex: int | None = None
     hardMode: bool | None = None
@@ -844,6 +913,7 @@ class WordleGameData(NYTModel):
 
 class WordleGameState(NYTModel):
     """Wordle Game State."""
+
     game: str
     game_data: WordleGameData
     # Often empty on older games; use puzzle_id instead.
@@ -857,6 +927,7 @@ class WordleGameState(NYTModel):
 
 class WordlePuzzlesList(NYTModel):
     """Wordle Game States."""
+
     player: Player | None = None
     states: List[WordleGameState]
     user_id: int
@@ -869,12 +940,14 @@ ConnectionsLatest.model_rebuild()
 
 class WordleInOneRound(NYTModel):
     """One round of Wordle in 1: a starting guess, and the only word that fits."""
+
     start: str
     solution: str
 
 
 class WordleInOnePuzzle(NYTModel):
     """Wordle in 1, a weekly bonus puzzle: five rounds, each solved in one guess."""
+
     id: int
     slug: str
     title: str | None = None
@@ -887,6 +960,7 @@ class WordleInOnePuzzle(NYTModel):
 
 class WordleInOneGameData(NYTModel):
     """Wordle in 1 Game Data (the user's saved progress)."""
+
     currentRoundIndex: int | None = None
     puzzleComplete: bool | None = None
     rounds: List[WordleRound] = []
@@ -904,6 +978,7 @@ class WordleInOneGameData(NYTModel):
 
 class WordleInOneGameState(NYTModel):
     """Wordle in 1 Game State."""
+
     game: str
     game_data: WordleInOneGameData
     print_date: str = ""
@@ -916,6 +991,7 @@ class WordleInOneGameState(NYTModel):
 
 class WordleInOneLatest(NYTModel):
     """Wordle in 1 Game States."""
+
     player: Player | None = None
     states: List[WordleInOneGameState]
     user_id: int
@@ -930,6 +1006,7 @@ class BonusPuzzleListing(NYTModel):
     `slug` fetches Wordle in 1, Connections and Strands puzzles; crosswords
     are fetched by `id`.
     """
+
     game: str
     variant: str | None = None
     title: str | None = None
@@ -949,6 +1026,7 @@ class BonusWeek(NYTModel):
     `display_free` is true for weeks free to everyone (such as the first,
     2026-08-26); other weeks are for subscribers on NYT's site.
     """
+
     drop_date: str
     prev_drop: str | None = None
     next_drop: str | None = None
@@ -963,6 +1041,7 @@ class WordleBotAnalysis(NYTModel):
     `luck` and `efficiency` (WordleBot's skill score) are from 0 to 1, for
     the whole game and for each round.
     """
+
     gameNumber: int
     guesses: str
     mode: str | None = None
@@ -990,6 +1069,7 @@ class WordleBotSummary(NYTModel):
     (`efficiency`) score. `guesses` has the bot's solve paths, keyed by
     strategy such as "normal-simple", and includes the solution.
     """
+
     average: Dict[str, float | None] | None = None
     botUserAverage: Dict[str, float | None] | None = None
     efficiency: Dict[str, float | None] | None = None

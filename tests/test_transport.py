@@ -2,6 +2,7 @@
 
 Every test runs with both the sync and the async driver.
 """
+
 import datetime
 import email.utils
 
@@ -57,9 +58,14 @@ def get(request: Request):
 
 
 async def test_server_errors_and_rate_limits_are_retried_with_backoff(kind, mock, sleeps):
-    route = mock.get(URL).mock(side_effect=[
-        httpx.Response(503), httpx.Response(429, headers={"Retry-After": "3"}), httpx.Response(502),
-        httpx.Response(200, json={"ok": True})])
+    route = mock.get(URL).mock(
+        side_effect=[
+            httpx.Response(503),
+            httpx.Response(429, headers={"Retry-After": "3"}),
+            httpx.Response(502),
+            httpx.Response(200, json={"ok": True}),
+        ]
+    )
     assert await run(kind, get(Request(URL))) == {"ok": True}
     assert route.call_count == 4
     # 0.5 * 2**attempt, or Retry-After when that's longer
@@ -98,13 +104,16 @@ async def test_connection_error_then_success(kind, mock, sleeps):
     assert await run(kind, get(Request(URL))) == [1]
 
 
-@pytest.mark.parametrize("status,request_kwargs,error,message", [
-    (404, {}, NYTGamesNotFoundError, "HTTP 404"),
-    (404, {"not_found": "No puzzle"}, NYTGamesNotFoundError, "No puzzle"),
-    (403, {}, NYTGamesAuthenticationError, "HTTP 403"),
-    (401, {}, NYTGamesAuthenticationError, "HTTP 401"),
-    (400, {}, NYTGamesHTTPError, "HTTP 400"),
-])
+@pytest.mark.parametrize(
+    "status,request_kwargs,error,message",
+    [
+        (404, {}, NYTGamesNotFoundError, "HTTP 404"),
+        (404, {"not_found": "No puzzle"}, NYTGamesNotFoundError, "No puzzle"),
+        (403, {}, NYTGamesAuthenticationError, "HTTP 403"),
+        (401, {}, NYTGamesAuthenticationError, "HTTP 401"),
+        (400, {}, NYTGamesHTTPError, "HTTP 400"),
+    ],
+)
 async def test_client_errors_are_typed_and_not_retried(kind, mock, sleeps, status, request_kwargs, error, message):
     route = mock.get(URL).mock(return_value=httpx.Response(status))
     with pytest.raises(error, match=message) as info:
@@ -116,6 +125,7 @@ async def test_client_errors_are_typed_and_not_retried(kind, mock, sleeps, statu
 def test_retry_after_formats():
     def response(value):
         return httpx.Response(429, headers={"Retry-After": value} if value is not None else {})
+
     assert transport.retry_after(response("12")) == 12
     assert transport.retry_after(response("1.5")) == 1.5
     assert transport.retry_after(response("-4")) == 0
@@ -132,6 +142,7 @@ def test_retry_after_dates_use_the_clock(monkeypatch):
 
     def response(when):
         return httpx.Response(429, headers={"Retry-After": email.utils.format_datetime(when, usegmt=True)})
+
     assert transport.retry_after(response(now + datetime.timedelta(seconds=30))) == 30
     assert transport.retry_after(response(now + datetime.timedelta(hours=1))) == 3600
     assert transport.retry_after(response(now - datetime.timedelta(days=1))) == 0
@@ -146,9 +157,13 @@ def test_the_backoff_is_capped_but_retry_after_is_not():
 
 
 async def test_retry_after_up_to_the_limit_is_waited_for(kind, mock, sleeps):
-    route = mock.get(URL).mock(side_effect=[
-        httpx.Response(429, headers={"Retry-After": str(transport.RETRY_AFTER_LIMIT)}),
-        httpx.Response(503, headers={"Retry-After": "120"}), httpx.Response(200, json={"ok": True})])
+    route = mock.get(URL).mock(
+        side_effect=[
+            httpx.Response(429, headers={"Retry-After": str(transport.RETRY_AFTER_LIMIT)}),
+            httpx.Response(503, headers={"Retry-After": "120"}),
+            httpx.Response(200, json={"ok": True}),
+        ]
+    )
     assert await run(kind, get(Request(URL))) == {"ok": True}
     assert route.call_count == 3 and sleeps == [300.0, 120.0]
 
@@ -167,9 +182,13 @@ async def test_a_longer_retry_after_raises_at_once_instead_of_retrying_early(kin
 
 
 async def test_malformed_retry_after_falls_back_to_the_backoff(kind, mock, sleeps):
-    route = mock.get(URL).mock(side_effect=[
-        httpx.Response(429, headers={"Retry-After": "soon"}), httpx.Response(429, headers={"Retry-After": "inf"}),
-        httpx.Response(200, json={"ok": True})])
+    route = mock.get(URL).mock(
+        side_effect=[
+            httpx.Response(429, headers={"Retry-After": "soon"}),
+            httpx.Response(429, headers={"Retry-After": "inf"}),
+            httpx.Response(200, json={"ok": True}),
+        ]
+    )
     assert await run(kind, get(Request(URL))) == {"ok": True}
     assert route.call_count == 3 and sleeps == [0.5, 1.0]
 

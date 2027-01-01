@@ -1,4 +1,5 @@
 """Tests for the public CLI extension API in nytgames.cli.extension."""
+
 import datetime
 import json
 import sys
@@ -67,8 +68,7 @@ def test_create_app_returns_independent_apps():
 
 def test_extension_app_has_every_nytg_command():
     def names(app):
-        return ({c.name for c in app.registered_commands}
-                | {g.name for g in app.registered_groups})
+        return {c.name for c in app.registered_commands} | {g.name for g in app.registered_groups}
 
     assert names(create_app()) <= names(tool_app())
     assert {"wordle", "crossword", "stats", "archive", "auth", "config", "history", "db"} <= names(tool_app())
@@ -96,10 +96,13 @@ def test_extension_commands_use_the_client_and_formats(monkeypatch):
     assert runner.invoke(tool_app(), ["db", "wordle", "--date", "someday"]).exit_code == 2
 
 
-@pytest.mark.parametrize("error,message", [
-    (NYTGamesAuthenticationError("403", response=mock.Mock(status_code=403)), "nytp auth login"),
-    (NYTGamesNotFoundError("404", response=mock.Mock(status_code=404)), "no puzzle"),
-])
+@pytest.mark.parametrize(
+    "error,message",
+    [
+        (NYTGamesAuthenticationError("403", response=mock.Mock(status_code=403)), "nytp auth login"),
+        (NYTGamesNotFoundError("404", response=mock.Mock(status_code=404)), "no puzzle"),
+    ],
+)
 def test_run_maps_nyt_errors_to_exit_codes(monkeypatch, capsys, error, message):
     app = tool_app()
 

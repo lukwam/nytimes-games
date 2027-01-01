@@ -9,6 +9,7 @@ NYT_COOKIES is set, which adds a check of the user endpoints.
 
 Exits 1 if any check fails.
 """
+
 import argparse
 import datetime
 import json
@@ -102,9 +103,10 @@ def checks(client: NYTGamesClient, today: datetime.date) -> list[tuple[str, Call
         return f"current #{result.current.puzzle_id}, next #{result.next.puzzle_id}"
 
     def archive() -> str:
-        counts = {game: len(client.archive(game, week_ago, day))
-                  for game in ("wordle", "connections", "strands", "crossword_daily",
-                               "crossword_mini", "crossword_midi")}
+        counts = {
+            game: len(client.archive(game, week_ago, day))
+            for game in ("wordle", "connections", "strands", "crossword_daily", "crossword_mini", "crossword_midi")
+        }
         assert all(counts.values()), counts
         # Two months of dailies, over NYT's 31 per request: one per day, none dropped.
         winter = client.archive("crossword_daily", "2022-12-01", "2023-01-31")
@@ -148,6 +150,7 @@ def checks(client: NYTGamesClient, today: datetime.date) -> list[tuple[str, Call
 
 def user_checks(client: NYTGamesClient) -> list[tuple[str, Callable[[], str]]]:
     """Checks that need cookies. Details avoid personal data."""
+
     def stats() -> str:
         player = client.player_stats()
         assert player.user_id and player.stats.wordle
@@ -175,12 +178,17 @@ def user_checks(client: NYTGamesClient) -> list[tuple[str, Callable[[], str]]]:
             first = last - datetime.timedelta(days=29)
             ids = [p.id for p in client.archive(game, first.isoformat(), last.isoformat())]
             return f"{len(latest(ids).states)} of {len(ids)} recent games played"
+
         return check
 
-    return [("Player stats", stats), ("WordleBot", wordlebot), ("Badges", badges),
-            ("Bonus Puzzles states", bonus_states),
-            ("Connections states", game_states("connections", client.connections_latest)),
-            ("Strands states", game_states("strands", client.strands_latest))]
+    return [
+        ("Player stats", stats),
+        ("WordleBot", wordlebot),
+        ("Badges", badges),
+        ("Bonus Puzzles states", bonus_states),
+        ("Connections states", game_states("connections", client.connections_latest)),
+        ("Strands states", game_states("strands", client.strands_latest)),
+    ]
 
 
 def describe(err: Exception) -> str:
@@ -204,8 +212,7 @@ def run(name: str, check: Callable[[], str]) -> dict:
     except Exception as err:  # noqa: BLE001 - every failure is reported
         detail, ok = describe(err), False
         # The stack without exception messages, which could include response data.
-        print(f"{name} failed: {detail}", "".join(traceback.format_tb(err.__traceback__)),
-              sep="\n", file=sys.stderr)
+        print(f"{name} failed: {detail}", "".join(traceback.format_tb(err.__traceback__)), sep="\n", file=sys.stderr)
     return {"name": name, "ok": ok, "detail": detail, "seconds": round(time.monotonic() - start, 2)}
 
 
@@ -227,8 +234,13 @@ def main() -> int:
         print(f"{'PASS' if r['ok'] else 'FAIL'}  {r['name']:<20} {r['detail']}")
     print(f"\n{passed}/{len(results)} checks passed")
 
-    report = {"checked_at": now.isoformat(timespec="seconds"), "version": nytgames.__version__,
-              "passed": passed, "total": len(results), "results": results}
+    report = {
+        "checked_at": now.isoformat(timespec="seconds"),
+        "version": nytgames.__version__,
+        "passed": passed,
+        "total": len(results),
+        "results": results,
+    }
     if args.json:
         with open(args.json, "w") as file:
             json.dump(report, file, indent=2)
@@ -243,9 +255,11 @@ def main() -> int:
             json.dump(badge, file)
     if args.summary:
         with open(args.summary, "a") as file:
-            file.write(f"## NYT live check: {passed}/{len(results)} passing\n\n"
-                       f"{now:%Y-%m-%d %H:%M %Z}, nytimes-games {nytgames.__version__}\n\n"
-                       "| | Check | Detail | Seconds |\n|---|---|---|---|\n")
+            file.write(
+                f"## NYT live check: {passed}/{len(results)} passing\n\n"
+                f"{now:%Y-%m-%d %H:%M %Z}, nytimes-games {nytgames.__version__}\n\n"
+                "| | Check | Detail | Seconds |\n|---|---|---|---|\n"
+            )
             for r in results:
                 detail = r["detail"].replace("|", "\\|")
                 file.write(f"| {'✅' if r['ok'] else '❌'} | {r['name']} | {detail} | {r['seconds']} |\n")
