@@ -60,7 +60,7 @@ Puzzles don't need cookies. Everything about you does.
 ### Puzzles
 
 | Game | Method | Available from | What you get | Spoilers |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Wordle | `wordle(date)` | 2021-06-19 | Puzzle number, editor | `solution` |
 | Connections | `connections(date)` | 2023-06-12 | The 16 cards (words or pictures) and starting board | `categories` (the groups) |
 | Strands | `strands(date)` | 2024-03-04 | Theme clue and letter board | `spangram`, `themeWords`, word paths |
@@ -76,7 +76,7 @@ Puzzles don't need cookies. Everything about you does.
 ### You (needs your NYT-S cookie)
 
 | Data | Method | What you get |
-|---|---|---|
+| --- | --- | --- |
 | Stats | `player_stats()` | Streaks, win rates and distributions for every game you've played |
 | Crossword progress | `crossword_game(puzzle_ids, publish_type)` | Your filled squares, time, gold star, revealed and checked squares (up to 30 puzzles per call) |
 | Crossword list | `crossword_puzzles(publish_type, date_start=..., date_end=...)` | Daily, Mini, Midi and Bonus puzzles, with your solved status, percent filled and star when signed in |
@@ -166,7 +166,7 @@ formats.export(puzzle, "ipuz")                                   # any format, a
 ```
 
 | Format | Notes |
-|---|---|
+| --- | --- |
 | `.puz` | Across Lite, the most widely supported. Rebus squares, circles, your fill, revealed squares and the timer. Shaded squares are shown as circles, and text must fit Latin-1 (typographic quotes and dashes are converted) |
 | `.ipuz` | The open [ipuz](http://ipuz.org) JSON format. Rebus, circles, shading and your fill |
 | `.xml` | [Crossword Compiler](https://crossword.info/xml/rectangular-puzzle.xsd) rectangular-puzzle XML. Rebus, circles, shading, your fill and revealed or penciled squares |
@@ -215,7 +215,7 @@ HTTP errors from NYT are raised as `NYTGamesHTTPError`, with the HTTP status
 as `.status_code` and the `httpx.Response` as `.response`:
 
 | Exception | When |
-|---|---|
+| --- | --- |
 | `NYTGamesAuthenticationError` | 401 or 403, usually a missing or expired `NYT-S` cookie |
 | `NYTGamesNotFoundError` | 404, for example a date with no puzzle |
 | `NYTGamesRateLimitError` | 429 after retrying; `retry_after` has NYT's suggested wait, if any |
@@ -376,7 +376,7 @@ format are listed as unsupported. Games: `wordle`, `connections`, `strands`,
 Every command takes `--format` (`-f`), like gcloud:
 
 | Format | Output |
-|---|---|
+| --- | --- |
 | `table` | Tables and grids (the default) |
 | `json`, `yaml` | All the data |
 | `csv` | One row per item, nested fields as dotted columns |
@@ -457,7 +457,7 @@ server with the command `uvx` and the arguments
 command `nytg-mcp`.
 
 | Tools | What they do |
-|---|---|
+| --- | --- |
 | `wordle`, `connections`, `strands`, `spelling_bee`, `letter_boxed`, `crossword` | Puzzles for any date; crosswords include each entry's clue, position and crossings |
 | `wordlebot_summary`, `puzzle_archive` | How everyone did on a Wordle; puzzle IDs for a date range |
 | `bonus_week`, `bonus_puzzle` | The weekly Bonus Puzzles: Wordle in 1, Connections 3x3, Colorful Strands and bonus crosswords |
@@ -527,7 +527,7 @@ running your own instance in a container.
 ### Endpoints
 
 | Route | NYT endpoint |
-|---|---|
+| --- | --- |
 | `GET /archive/{game}/{date_start}/{date_end}` | `svc/games/v1/archive/{game}/{date_start}/{date_end}` |
 | `GET /badges` | `svc/games/badges/trophy-case/{game}` for each game |
 | `GET /badges/{game}` | `svc/games/badges/trophy-case/{game}` |
@@ -569,7 +569,7 @@ with no puzzle.
 ## How it works
 
 NYT's games load their puzzles and your saved games from JSON endpoints on
-www.nytimes.com, none of which need a login for puzzles:
+`www.nytimes.com`, none of which need a login for puzzles:
 
 - **Puzzles** come from one endpoint per game and date, such as
   `/svc/wordle/v2/2025-06-12.json`.

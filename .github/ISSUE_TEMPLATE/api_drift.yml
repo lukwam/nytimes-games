@@ -1,0 +1,40 @@
+name: NYT API change / broken endpoint
+description: Report an NYT endpoint, response schema, or game behavior that changed
+labels: ["api-drift", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        NYT changes its undocumented Games APIs without notice, so reports with
+        the failing date and error are very helpful. **Never paste your `NYT-S`
+        cookie or other cookies.**
+  - type: dropdown
+    id: game
+    attributes:
+      label: Affected game or endpoint
+      options:
+        - Wordle / WordleBot
+        - Connections
+        - Strands
+        - Spelling Bee
+        - Letter Boxed
+        - Crosswords (Daily / Mini / Midi / Bonus)
+        - Weekly Bonus Puzzles
+        - Player stats / saved games / badges
+        - Archive / crossword list
+    validations:
+      required: true
+  - type: input
+    id: date_or_cmd
+    attributes:
+      label: Failing date, method, or command
+      placeholder: 'client.connections("2026-12-31") or nytg connections today'
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Error message and sanitized response details
+      description: Include the exception/HTTP status and any relevant non-personal payload fields (strip cookies, tokens, and user IDs).
+    validations:
+      required: true

@@ -11,7 +11,7 @@ needs the `NYT-S` cookie.
 ## Sources
 
 | Game | Puzzle | Archive | Answers in the data |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Wordle | `/svc/wordle/v2/YYYY-MM-DD.json` | 2021-06-19 on | yes (`solution`) |
 | Connections | `/svc/connections/v2/YYYY-MM-DD.json` | 2023-06-12 on | yes (`categories`) |
 | Strands | `/svc/strands/v2/YYYY-MM-DD.json` | 2024-03-04 on | yes (`spangram`, `themeWords`) |
