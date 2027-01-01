@@ -43,3 +43,11 @@ updates:
       pre-commit-hooks:
         patterns:
           - "*"
+  - package-ecosystem: docker
+    directory: /examples/api
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
