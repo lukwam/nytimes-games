@@ -2,6 +2,7 @@
 
 import datetime
 import functools
+import math
 from enum import Enum
 from typing import TYPE_CHECKING
 from typing import Annotated
@@ -998,13 +999,49 @@ class WordleInOneLatest(NYTModel):
     badges_trophy_shelf: TrophyShelf = []
 
 
+class SudokuPuzzleData(NYTModel):
+    """A Sudoku board: flat row-major lists of digits (0 for empty squares)."""
+
+    puzzle: List[int]
+    solution: List[int]
+    hints: List[Any] = []
+
+
+class BonusSudokuPuzzle(NYTModel):
+    """A weekly bonus Sudoku puzzle (such as Sixy Sudoku, a 6x6 board)."""
+
+    puzzle_id: int
+    slug: str
+    print_date: str
+    title: str | None = None
+    tagline: str | None = None
+    difficulty: str | None = None
+    day_of_week: str | None = None
+    published: str | None = None
+    editor: str | None = None
+    constructors: str | None = None
+    version: int | None = None
+    status: str | None = None
+    make_free: bool | None = None
+    tags: List[str] = []
+    puzzle_data: SudokuPuzzleData
+
+    def board(self, answers: bool = False) -> list[list[int]]:
+        """Return the puzzle grid (or solution with `answers=True`) as rows."""
+        cells = self.puzzle_data.solution if answers else self.puzzle_data.puzzle
+        size = math.isqrt(len(cells))
+        if size * size != len(cells) or size == 0:
+            raise ValueError(f"Expected a square Sudoku grid, got {len(cells)} cells")
+        return [cells[i : i + size] for i in range(0, len(cells), size)]
+
+
 class BonusPuzzleListing(NYTModel):
     """A puzzle in a week's Bonus Puzzles drop.
 
-    `game` is wordle-in-one, connections, strands or crossword, and
-    `variant` is standard, 3x3, colorful, mini, easy or monthly so far.
-    `slug` fetches Wordle in 1, Connections and Strands puzzles; crosswords
-    are fetched by `id`.
+    `game` is wordle-in-one, sudoku, connections, strands or crossword, and
+    `variant` is standard, sixy, 3x3, colorful, proper, mini, easy-mode or
+    monthly so far. `slug` fetches Wordle in 1, Sudoku, Connections and
+    Strands puzzles; crosswords are fetched by `id`.
     """
 
     game: str

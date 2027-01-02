@@ -32,6 +32,7 @@ def register(app: typer.Typer) -> None:
     bonus = typer.Typer(help="The weekly Bonus Puzzles, out on Wednesdays.", no_args_is_help=True)
     bonus.command("week")(week)
     bonus.command("wordle-in-one")(wordle_in_one)
+    bonus.command("sudoku")(sudoku)
     bonus.command("connections")(connections)
     bonus.command("strands")(strands)
     bonus.command("crossword")(crossword)
@@ -91,6 +92,42 @@ def wordle_in_one(date: WeekArgument = "today", answers: AnswersOption = False, 
                 *([puzzles.tiles(r["solution"])] if "solution" in r else []),
             )
         yield t
+
+    emit(data, fmt, table)
+
+
+def sudoku(date: WeekArgument = "today", answers: AnswersOption = False, fmt: FormatOption = None) -> None:
+    """Show Sixy Sudoku: the starting board, or the solution with --answers."""
+    listing = find(date, "sudoku")
+    data = views.bonus_puzzle_view(listing, state.client().bonus_puzzle(listing), answers)
+
+    def table(data):
+        header = f"{data['title']} {data['date']}"
+        if data.get("difficulty"):
+            header += f" ({data['difficulty']})"
+        yield Text(header, style="bold")
+        board = data["board"]
+        solution = data.get("solution")
+        size = len(board)
+        box_rows, box_cols = (2, 3) if size == 6 else (3, 3) if size == 9 else (size, size)
+        lines: list[Text] = []
+        for r, row in enumerate(board):
+            if r and r % box_rows == 0:
+                sep = "┼".join("─" * (box_cols * 2 + 1) for _ in range(size // box_cols))
+                lines.append(Text(sep, style="dim"))
+            line = Text(" ")
+            for c, cell in enumerate(row):
+                if c and c % box_cols == 0:
+                    line.append("│ ", style="dim")
+                if cell:
+                    line.append(f"{cell} ", style="bold")
+                elif solution is not None:
+                    line.append(f"{solution[r][c]} ", style="green")
+                else:
+                    line.append("· ", style="dim")
+            lines.append(line)
+        for line in lines:
+            yield line
 
     emit(data, fmt, table)
 

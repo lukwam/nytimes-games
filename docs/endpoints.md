@@ -66,8 +66,9 @@ answers 404.
   early, and a week that isn't published answers 404.
 - **Each puzzle**, by the listing's `slug` (e.g. `2026-10-07-8`):
   - Wordle in 1: `/svc/wordle-in-one/v1/bonus/{slug}.json`
+  - Sixy Sudoku: scraped from `window.gameData` on `/games/bonus/sudoku/{variant}/{slug}` (default variant `sixy`)
   - Connections 3x3: `/svc/connections/v2/bonus/{slug}.json`
-  - Colorful Strands: `/svc/strands/v2/bonus/{slug}.json`
+  - Colorful / Proper Strands: `/svc/strands/v2/bonus/{slug}.json`
   - Crosswords (Mystery Mini, Easy Mode, Special): by ID, as above.
 
 ## You (needs `NYT-S`)

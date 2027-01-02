@@ -479,6 +479,12 @@ def test_bonus_routes(mock):
     assert response.status_code == 200
     assert response.json()["rounds"][0]["start"] == "corgi"
 
+    mock.get(f"{NYT}/games/bonus/sudoku/sixy/2026-12-30-6").respond(text=text("bonus/sudoku_2026-12-30-6.html"))
+    response = client.get("/bonus/sudoku/2026-12-30-6")
+    assert response.status_code == 200
+    assert response.json()["puzzle_id"] == 6
+    assert response.json()["puzzle_data"]["solution"][:6] == [6, 5, 4, 1, 3, 2]
+
     for path, game in (
         ("wordle-in-one", "wordle_in_one"),
         ("connections", "connections_bonus"),

@@ -18,6 +18,8 @@ from nytgames import views
 from nytgames.cli import app as cli_main
 from nytgames.cli import dates
 from nytgames.cli.state import State
+from nytgames.models import BonusPuzzleListing
+from nytgames.models import BonusSudokuPuzzle
 from nytgames.models import BonusWeek
 from nytgames.models import ConnectionsLatest
 from nytgames.models import ConnectionsPuzzle
@@ -30,10 +32,12 @@ from tests.support import COOKIES
 from tests.support import NYT
 from tests.support import USER_ID
 from tests.support import load
+from tests.support import text
 
 WEEK_RESPONSE = load("bonus/week_2026-10-07.json")
 WEEK = WEEK_RESPONSE["bonus_puzzles_week"]
 WORDLE_IN_ONE = load("bonus/wordle_in_one_2026-10-07-8.json")
+SUDOKU_PAGE = text("bonus/sudoku_2026-12-30-6.html")
 CONNECTIONS_3X3 = load("bonus/connections_2026-10-07-1270.json")
 STRANDS = load("bonus/strands_2026-10-07-1130.json")
 WEEK_URL = re.compile(re.escape(f"{NYT}/svc/games/bonus/week/v1/") + r"(?P<date>[\d-]+)\.json")
@@ -74,6 +78,63 @@ async def test_bonus_week_without_a_week_is_a_parse_error(api, mock):
     mock.get(f"{NYT}/svc/games/bonus/week/v1/2026-10-07.json").respond(json={"bonus_puzzles_week": None})
     with pytest.raises(NYTGamesParseError):
         await api("bonus_week", "2026-10-07")
+
+
+async def test_bonus_sudoku_endpoint_and_parse_errors(api, mock):
+    """Sixy Sudoku is scraped from window.gameData on the bonus Sudoku page."""
+    route = mock.get(f"{NYT}/games/bonus/sudoku/sixy/2026-12-30-6").respond(text=SUDOKU_PAGE)
+    listing = BonusPuzzleListing(
+        game="sudoku",
+        variant="sixy",
+        title="Sixy Sudoku",
+        id=6,
+        slug="2026-12-30-6",
+        web_url="/games/bonus/sudoku/sixy/2026-12-30-6",
+    )
+
+    puzzle = await api("bonus_puzzle", listing)
+    assert isinstance(puzzle, BonusSudokuPuzzle)
+    assert puzzle.puzzle_id == 6 and puzzle.title == "Sixy Sudoku"
+    assert puzzle.board()[0] == [0, 0, 0, 0, 3, 0]
+    assert puzzle.board(answers=True)[0] == [6, 5, 4, 1, 3, 2]
+    assert route.call_count == 1
+
+    mock.get(f"{NYT}/games/bonus/sudoku/sixy/missing-data").respond(text="<html><body>no gameData</body></html>")
+    with pytest.raises(NYTGamesParseError):
+        await api("sudoku_bonus", "missing-data")
+
+    mock.get(f"{NYT}/games/bonus/sudoku/sixy/bad-json").respond(
+        text="<html><script>window.gameData = {bad</script></html>"
+    )
+    with pytest.raises(NYTGamesParseError):
+        await api("sudoku_bonus", "bad-json")
+
+
+def test_bonus_sudoku_hides_solution_and_checks_grid_shape():
+    puzzle = BonusSudokuPuzzle(
+        puzzle_id=6,
+        slug="2026-12-30-6",
+        print_date="2026-12-30",
+        title="Sixy Sudoku",
+        difficulty="Easy",
+        puzzle_data={
+            "puzzle": [0, 0, 0, 0, 3, 0] + [0] * 30,
+            "solution": [6, 5, 4, 1, 3, 2] + [1] * 30,
+        },
+    )
+    hidden = views.sudoku_bonus_view(puzzle)
+    assert "solution" not in hidden and hidden["board"][0] == [0, 0, 0, 0, 3, 0]
+    shown = views.sudoku_bonus_view(puzzle, answers=True)
+    assert shown["solution"][0] == [6, 5, 4, 1, 3, 2]
+
+    bad = BonusSudokuPuzzle(
+        puzzle_id=1,
+        slug="bad",
+        print_date="2026-12-30",
+        puzzle_data={"puzzle": [1, 2, 3], "solution": [1, 2, 3]},
+    )
+    with pytest.raises(ValueError, match="square Sudoku grid"):
+        bad.board()
 
 
 @pytest.mark.parametrize(
@@ -245,3 +306,32 @@ def test_cli_bonus(cli_client):
 
     result = run("bonus", "crossword", "easy")
     assert result.exit_code == 1 and "No easy crossword puzzle" in result.stderr
+
+    sudoku_listing = {
+        "game": "sudoku",
+        "variant": "sixy",
+        "title": "Sixy Sudoku",
+        "subtitle": "Try a smaller board.",
+        "card_byline": "By PETER RITMEESTER",
+        "id": 6,
+        "slug": "2026-12-30-6",
+        "web_url": "/games/bonus/sudoku/sixy/2026-12-30-6",
+    }
+    cli_client.bonus_week.return_value = BonusWeek(**{**WEEK, "puzzles": [sudoku_listing, *WEEK["puzzles"]]})
+    cli_client.bonus_puzzle.return_value = BonusSudokuPuzzle(
+        puzzle_id=6,
+        slug="2026-12-30-6",
+        print_date="2026-12-30",
+        title="Sixy Sudoku",
+        difficulty="Easy",
+        puzzle_data={
+            "puzzle": [0, 0, 0, 0, 3, 0] + [0] * 30,
+            "solution": [6, 5, 4, 1, 3, 2] + [1] * 30,
+        },
+    )
+    sudoku_hidden = json.loads(run("bonus", "sudoku", "-f", "json").stdout)
+    assert "solution" not in sudoku_hidden and sudoku_hidden["board"][0] == [0, 0, 0, 0, 3, 0]
+    sudoku_shown = json.loads(run("bonus", "sudoku", "--answers", "-f", "json").stdout)
+    assert sudoku_shown["solution"][0] == [6, 5, 4, 1, 3, 2]
+    assert "Sixy Sudoku" in run("bonus", "sudoku").stdout
+    assert "6 5 4" in run("bonus", "sudoku", "--answers").stdout

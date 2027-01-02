@@ -46,6 +46,7 @@ from nytgames import spelling_bee_hints
 from nytgames.models import ArchiveGame
 from nytgames.models import ArchivePuzzle
 from nytgames.models import BadgeGame
+from nytgames.models import BonusSudokuPuzzle
 from nytgames.models import BonusWeek
 from nytgames.models import ConnectionsLatest
 from nytgames.models import ConnectionsPuzzle
@@ -344,6 +345,31 @@ def get_wordle_in_one(
     ```
     """
     return client.wordle_in_one(slug)
+
+
+@router.get(
+    "/bonus/sudoku/{slug}",
+    response_model=BonusSudokuPuzzle,
+    summary="Get a bonus Sudoku puzzle",
+    tags=["Bonus Puzzles"],
+)
+def get_sudoku_bonus(
+    client: NYTGamesClient = Depends(get_client),
+    slug: str = Path(..., examples=["2026-12-30-6"]),
+    variant: str = Query("sixy", examples=["sixy"]),
+) -> BonusSudokuPuzzle:
+    """
+    **Get a bonus Sudoku puzzle**
+
+    Returns a weekly bonus Sudoku puzzle (such as Sixy Sudoku) by its slug,
+    from a bonus week's listing.
+
+    **Backend API**
+    ```
+    GET https://www.nytimes.com/games/bonus/sudoku/{variant}/{slug}
+    ```
+    """
+    return client.sudoku_bonus(slug, variant=variant)
 
 
 @router.get(

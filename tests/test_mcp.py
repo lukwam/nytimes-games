@@ -186,13 +186,33 @@ def test_badges(nyt):
 
 
 def test_bonus_puzzle_hides_answers(nyt):
+    from nytgames.models import BonusSudokuPuzzle
     from nytgames.models import BonusWeek
     from nytgames.models import WordleInOnePuzzle
     from tests.support import load
 
-    nyt.bonus_week.return_value = BonusWeek(**load("bonus/week_2026-10-07.json")["bonus_puzzles_week"])
+    week_data = load("bonus/week_2026-10-07.json")["bonus_puzzles_week"]
+    nyt.bonus_week.return_value = BonusWeek(
+        **{
+            **week_data,
+            "puzzles": [
+                *week_data["puzzles"],
+                {"game": "sudoku", "variant": "sixy", "title": "Sixy Sudoku", "id": 6, "slug": "2026-12-30-6"},
+            ],
+        }
+    )
     nyt.bonus_puzzle.return_value = WordleInOnePuzzle(**load("bonus/wordle_in_one_2026-10-07-8.json"))
     assert data(call("bonus_puzzle", {"game": "wordle-in-one"}))["rounds"][0] == {"start": "corgi"}
     shown = data(call("bonus_puzzle", {"game": "wordle-in-one", "include_answers": True}))
     assert shown["rounds"][0]["solution"] == "grace"
     assert call("bonus_puzzle", {"game": "easy"}).is_error
+
+    nyt.bonus_puzzle.return_value = BonusSudokuPuzzle(
+        puzzle_id=6,
+        slug="2026-12-30-6",
+        print_date="2026-12-30",
+        title="Sixy Sudoku",
+        puzzle_data={"puzzle": [0, 0, 0, 0, 3, 0] + [0] * 30, "solution": [6, 5, 4, 1, 3, 2] + [1] * 30},
+    )
+    assert "solution" not in data(call("bonus_puzzle", {"game": "sudoku"}))
+    assert data(call("bonus_puzzle", {"game": "sudoku", "include_answers": True}))["solution"][0] == [6, 5, 4, 1, 3, 2]
