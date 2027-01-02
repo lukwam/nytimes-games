@@ -25,6 +25,7 @@ from nytgames.models import ArchiveGame
 from nytgames.models import ArchivePuzzle
 from nytgames.models import BadgeGame
 from nytgames.models import BonusPuzzleListing
+from nytgames.models import BonusSudokuPuzzle
 from nytgames.models import BonusWeek
 from nytgames.models import ConnectionsLatest
 from nytgames.models import ConnectionsPuzzle
@@ -69,7 +70,7 @@ USER_AGENT = f"nytimes-games/{__version__} (+https://github.com/lukwam/nytimes-g
 
 Cookies = Mapping[str, str] | Iterable[Mapping[str, Any]] | str | None
 PuzzleIds = int | str | Iterable[int | str] | None
-BonusPuzzle = WordleInOnePuzzle | ConnectionsPuzzle | StrandsPuzzle | CrosswordPuzzle
+BonusPuzzle = WordleInOnePuzzle | ConnectionsPuzzle | StrandsPuzzle | BonusSudokuPuzzle | CrosswordPuzzle
 
 
 def nyt_today() -> datetime.date:
@@ -138,8 +139,8 @@ def check_cookies(cookies: dict[str, str]) -> dict[str, str]:
     return cookies
 
 
-def get_game_data(body: str | bytes) -> dict | None:
-    """Get Game Data from Spelling Bee Page."""
+def get_game_data(body: str | bytes, name: str = "Spelling Bee") -> dict | None:
+    """Get Game Data from a game page's window.gameData script."""
     soup = BeautifulSoup(body, "html.parser")
     script_tag = soup.find("script", string=re.compile(r"window\.gameData\s*="))
     if script_tag:
@@ -148,7 +149,7 @@ def get_game_data(body: str | bytes) -> dict | None:
             try:
                 return json.loads(script_content[len("window.gameData = ") :])
             except json.JSONDecodeError:
-                raise NYTGamesParseError("The Spelling Bee page's game data isn't valid JSON") from None
+                raise NYTGamesParseError(f"The {name} page's game data isn't valid JSON") from None
     return None
 
 
@@ -276,16 +277,27 @@ class _Operations:
 
     def _op_bonus_puzzle(self, listing: BonusPuzzleListing) -> Operation[BonusPuzzle]:
         """Return a bonus puzzle from its listing in a BonusWeek: a
-        WordleInOnePuzzle, ConnectionsPuzzle, StrandsPuzzle or CrosswordPuzzle."""
+        WordleInOnePuzzle, ConnectionsPuzzle, StrandsPuzzle, BonusSudokuPuzzle
+        or CrosswordPuzzle."""
         if listing.game == "wordle-in-one":
             return (yield from self._op_wordle_in_one(listing.slug))
         if listing.game == "connections":
             return (yield from self._op_connections_bonus(listing.slug))
         if listing.game == "strands":
             return (yield from self._op_strands_bonus(listing.slug))
+        if listing.game == "sudoku":
+            return (yield from self._op_sudoku_bonus(listing.slug, variant=listing.variant or "sixy"))
         if listing.game == "crossword":
             return (yield from self._op_crossword_by_id(listing.id))
         raise ValueError(f"Unknown bonus puzzle game: {listing.game}")
+
+    def _op_sudoku_bonus(self, slug: str, variant: str = "sixy") -> Operation[BonusSudokuPuzzle]:
+        """Return a bonus Sudoku puzzle (such as Sixy Sudoku) by its slug."""
+        page = yield Request(f"/games/bonus/sudoku/{variant}/{slug}", kind="text")
+        game_data = get_game_data(page, "bonus Sudoku")
+        if not isinstance(game_data, dict) or not isinstance(game_data.get("bonus"), dict):
+            raise NYTGamesParseError("Bonus Sudoku game data not found in the page")
+        return parse(BonusSudokuPuzzle, game_data["bonus"])
 
     def _op_wordle_in_one(self, slug: str) -> Operation[WordleInOnePuzzle]:
         """Return a Wordle in 1 bonus puzzle by its slug (e.g. 2026-10-07-8)."""
@@ -645,6 +657,9 @@ class NYTGamesClient(_Operations):
     def wordle_in_one(self, slug: str) -> WordleInOnePuzzle:
         return run_sync(self._http, self._settings, self._op_wordle_in_one(slug))
 
+    def sudoku_bonus(self, slug: str, variant: str = "sixy") -> BonusSudokuPuzzle:
+        return run_sync(self._http, self._settings, self._op_sudoku_bonus(slug, variant))
+
     def connections_bonus(self, slug: str) -> ConnectionsPuzzle:
         return run_sync(self._http, self._settings, self._op_connections_bonus(slug))
 
@@ -791,6 +806,9 @@ class AsyncNYTGamesClient(_Operations):
 
     async def wordle_in_one(self, slug: str) -> WordleInOnePuzzle:
         return await run_async(self._http, self._settings, self._op_wordle_in_one(slug))
+
+    async def sudoku_bonus(self, slug: str, variant: str = "sixy") -> BonusSudokuPuzzle:
+        return await run_async(self._http, self._settings, self._op_sudoku_bonus(slug, variant))
 
     async def connections_bonus(self, slug: str) -> ConnectionsPuzzle:
         return await run_async(self._http, self._settings, self._op_connections_bonus(slug))

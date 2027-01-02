@@ -163,21 +163,22 @@ def strands(date: str = "today", include_answers: bool = False) -> dict[str, Any
 @tool()
 def bonus_week(date: str = "today") -> dict[str, Any]:
     """List the weekly Bonus Puzzles drop that includes a date (drops come out on Wednesdays from
-    2026-08-26): Wordle in 1, Connections 3x3, Colorful Strands and bonus crosswords, with titles,
-    bylines, IDs and slugs.
+    2026-08-26): Wordle in 1, Sixy Sudoku, Connections 3x3, Colorful/Proper Strands and bonus
+    crosswords, with titles, bylines, IDs and slugs.
     """
     return views.bonus_week_view(client().bonus_week(day(date).isoformat()))
 
 
 @tool()
 def bonus_puzzle(
-    game: Literal["wordle-in-one", "connections", "strands", "mini", "easy", "special"],
+    game: Literal["wordle-in-one", "sudoku", "connections", "strands", "mini", "easy", "special"],
     date: str = "today",
     include_answers: bool = False,
 ) -> dict[str, Any]:
     """Get a puzzle from the week's Bonus Puzzles drop that includes a date. Wordle in 1 has five
-    rounds, each a starting guess and one word to find; Connections 3x3 has 3 groups of 3;
-    Colorful Strands is a Strands board; crosswords have a grid and clues.
+    rounds, each a starting guess and one word to find; Sixy Sudoku is a 6x6 Sudoku board;
+    Connections 3x3 has 3 groups of 3; Colorful/Proper Strands is a Strands board; crosswords have
+    a grid and clues.
 
     game is mini (the Mystery Mini), easy (Easy Mode Crossword) or special (Special Crossword) for
     crosswords. Solutions, groups, theme words and crossword answers are only included with include_answers.

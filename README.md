@@ -70,7 +70,7 @@ Puzzles don't need cookies. Everything about you does.
 | Crossword by ID | `crossword_by_id(puzzle_id)` | Any crossword, e.g. both puzzles on a date with two | Same as `crossword` | cell `answer`s |
 | Crossword schedule | `crossword_oracle(publish_type)` | Current and next puzzle | Puzzle IDs and publish times | |
 | WordleBot summary | `wordlebot_summary(date)` | 2021-06-19 | How everyone did: average guesses, skill and luck by mode, guess distributions, skill percentiles | `guesses` (the bot's solve paths) |
-| Bonus Puzzles | `bonus_week(date)`, `bonus_weeks(date_start, date_end)`, `bonus_puzzle(listing)` | 2026-08-26 | Each Wednesday's drop: Wordle in 1, Connections 3x3, Colorful Strands and bonus crosswords (Mystery Mini, Easy Mode, Special), with titles, bylines, IDs and slugs | Wordle in 1 `solution`s, and as for each game |
+| Bonus Puzzles | `bonus_week(date)`, `bonus_weeks(date_start, date_end)`, `bonus_puzzle(listing)` | 2026-08-26 | Each Wednesday's drop: Wordle in 1, Sixy Sudoku, Connections 3x3, Colorful/Proper Strands and bonus crosswords (Mystery Mini, Easy Mode, Special), with titles, bylines, IDs and slugs | Wordle in 1 `solution`s, Sixy Sudoku `solution`, and as for each game |
 | Puzzle list | `archive(game, date_start, date_end)` | Wordle, Connections, Strands, Daily, Mini, Midi | Puzzle IDs and dates for a range | Wordle `solution` |
 
 ### You (needs your NYT-S cookie)
@@ -318,6 +318,7 @@ nytg crossword mini --save mini.puz     # or .ipuz, or .xml (Crossword Compiler)
 nytg crossword daily yesterday --save daily.ipuz --progress   # with your progress
 nytg bonus week                  # this week's Bonus Puzzles (any day in the week works)
 nytg bonus wordle-in-one         # each round's starting guess
+nytg bonus sudoku                # Sixy Sudoku 6x6 board
 nytg bonus connections -a        # Connections 3x3
 nytg bonus strands 2026-09-30
 nytg bonus crossword mini        # or easy, or special; --save works here too
@@ -460,7 +461,7 @@ command `nytg-mcp`.
 | --- | --- |
 | `wordle`, `connections`, `strands`, `spelling_bee`, `letter_boxed`, `crossword` | Puzzles for any date; crosswords include each entry's clue, position and crossings |
 | `wordlebot_summary`, `puzzle_archive` | How everyone did on a Wordle; puzzle IDs for a date range |
-| `bonus_week`, `bonus_puzzle` | The weekly Bonus Puzzles: Wordle in 1, Connections 3x3, Colorful Strands and bonus crosswords |
+| `bonus_week`, `bonus_puzzle` | The weekly Bonus Puzzles: Wordle in 1, Sixy Sudoku, Connections 3x3, Colorful/Proper Strands and bonus crosswords |
 | `stats`, `today`, `crossword_history`, `wordle_history`, `spelling_bee_history`, `bonus_history`, `wordlebot`, `badges` | Your stats, progress, WordleBot analysis and badges (need cookies) |
 | `export_crossword` | Save a crossword as `.puz`, `.ipuz` or `.xml`, optionally with your progress |
 
@@ -533,6 +534,7 @@ running your own instance in a container.
 | `GET /badges/{game}` | `svc/games/badges/trophy-case/{game}` |
 | `GET /bonus/week/{date}` | `svc/games/bonus/week/v1/{date}.json` |
 | `GET /bonus/wordle-in-one/{slug}` | `svc/wordle-in-one/v1/bonus/{slug}.json` |
+| `GET /bonus/sudoku/{slug}` | Scraped from `games/bonus/sudoku/{variant}/{slug}` |
 | `GET /bonus/connections/{slug}` | `svc/connections/v2/bonus/{slug}.json` |
 | `GET /bonus/strands/{slug}` | `svc/strands/v2/bonus/{slug}.json` |
 | `GET /bonus/{wordle-in-one,connections,strands}/latest` | `svc/games/state/{wordle_in_one,connections_bonus,strands_bonus}/latests` |

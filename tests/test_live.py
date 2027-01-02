@@ -75,6 +75,11 @@ def test_bonus_week(client):
     assert client.bonus_week("2026-10-07").puzzles[0].slug == "2026-10-07-8"
 
 
+def test_bonus_sudoku(client):
+    puzzle = client.sudoku_bonus("2026-12-30-6")
+    assert puzzle.puzzle_id == 6 and puzzle.board(answers=True)[0] == [6, 5, 4, 1, 3, 2]
+
+
 def test_stats_with_a_fake_login():
     """NYT answers a cookie it doesn't accept with 403."""
     with pytest.raises(NYTGamesAuthenticationError):

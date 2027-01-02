@@ -121,7 +121,10 @@ def checks(client: NYTGamesClient, today: datetime.date) -> list[tuple[str, Call
 
     def exports() -> str:
         puzzle = client.crossword("mini")
-        data = formats.to_puz(puzzle)
+        # Occasional Minis have emoji clues or gimmicks that Latin-1 .puz can't store;
+        # fall back to a standard Mini so .puz export is still checked.
+        puz_puzzle = client.crossword("mini", "2025-06-12") if formats.export_problems(puzzle, "puz") else puzzle
+        data = formats.to_puz(puz_puzzle)
         assert puz.load(data).tobytes() == data, ".puz checksums"
         ipuz.read(json.dumps(formats.to_ipuz(puzzle)))
         assert formats.to_xml(puzzle).startswith("<?xml")

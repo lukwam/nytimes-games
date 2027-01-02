@@ -112,10 +112,29 @@ def wordle_in_one_view(puzzle, answers: bool = False) -> dict:
     }
 
 
+def sudoku_bonus_view(puzzle, answers: bool = False) -> dict:
+    """Bonus Sudoku (e.g. Sixy Sudoku): the starting grid, and solution with `answers`."""
+    data: dict[str, Any] = {
+        "date": puzzle.print_date,
+        "id": puzzle.puzzle_id,
+        "slug": puzzle.slug,
+        "title": puzzle.title,
+        "difficulty": puzzle.difficulty,
+        "editor": puzzle.editor,
+        "constructors": puzzle.constructors,
+        "board": puzzle.board(answers=False),
+    }
+    if answers:
+        data["solution"] = puzzle.board(answers=True)
+    return data
+
+
 def bonus_puzzle_view(listing, puzzle, answers: bool = False) -> dict:
     """A bonus puzzle with its listing details, in its game's view."""
     if listing.game == "wordle-in-one":
         data = wordle_in_one_view(puzzle, answers)
+    elif listing.game == "sudoku":
+        data = sudoku_bonus_view(puzzle, answers)
     elif listing.game == "connections":
         data = connections_view(puzzle, answers)
     elif listing.game == "strands":
@@ -436,6 +455,7 @@ def strands_results(client, first: datetime.date, last: datetime.date) -> list[d
 # Each kind of bonus puzzle: its game and listing variants (any variant if empty).
 BONUS_KINDS = {
     "wordle-in-one": ("wordle-in-one", ()),
+    "sudoku": ("sudoku", ()),
     "connections": ("connections", ()),
     "strands": ("strands", ()),
     "mini": ("crossword", ("mini",)),
