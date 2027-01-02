@@ -1,6 +1,6 @@
 """Unofficial client for the New York Times Games APIs."""
 
-__version__ = "0.11.6"
+__version__ = "0.12.0"
 
 from nytgames.client import AsyncNYTGamesClient
 from nytgames.client import NYTGamesClient

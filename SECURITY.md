@@ -6,7 +6,7 @@ Security fixes are applied to the latest code on `main` and the latest release.
 
 | Version | Supported |
 | --- | --- |
-| `0.11.x` / `main` | Yes |
+| `0.12.x` / `main` | Yes |
 
 ## Scope
 
