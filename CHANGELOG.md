@@ -4,6 +4,25 @@ All notable changes to this project. The project follows
 [Semantic Versioning](https://semver.org/); while it's below 1.0, minor
 versions may include breaking changes.
 
+## 0.12.0 (2027-01-02)
+
+### Added
+
+- Support for **Sixy Sudoku** (`game: "sudoku"`, `variant: "sixy"`) in the
+  weekly Bonus Puzzles drop: `BonusSudokuPuzzle` (with `.board(answers=False)`),
+  `sudoku_bonus(slug, variant="sixy")` on `NYTGamesClient` and
+  `AsyncNYTGamesClient`, `bonus_puzzle()` dispatch for Sudoku listings,
+  `nytg bonus sudoku`, `GET /bonus/sudoku/{slug}` in the REST API, and
+  `bonus_puzzle(game="sudoku")` in the MCP server. (#97)
+
+### Changed
+
+- **Breaking:** Python 3.11 or newer is now required (EOL Python 3.10 dropped),
+  and Python 3.15 is officially supported. (#96)
+- `NYTGamesClient` and `AsyncNYTGamesClient` now expose explicit, statically
+  typed methods backed by generic `Operation[T]` generators, and `src/nytgames`
+  is type-checked with `ty` in CI. (#93)
+
 ## 0.11.6 (2026-12-09)
 
 ### Fixed
